@@ -1,0 +1,386 @@
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useArcanaStore, type SeasonTab } from "../../data/store";
+import {
+  PRESET_CITIES,
+  daysUntilMmDd,
+  fetchLiveWeather,
+  isValidMmDd,
+  resolveEffectiveWeather
+} from "../../data/weather";
+import { COPY, pickText } from "../../packs/i18n";
+import { FESTIVALS } from "../../packs/manosaba";
+import type { LangCode, WeatherCondition, WeatherMode } from "../../packs/types";
+
+function formatTodayHeading(lang: LangCode, seasonLabel: string): string {
+  const locale = lang === "hk" ? "zh-HK" : "ja-JP";
+  const base = new Intl.DateTimeFormat(locale, {
+    month: "long",
+    day: "numeric",
+    weekday: "long"
+  }).format(new Date());
+  return `${base} · ${seasonLabel}`;
+}
+
+function formatClockStamp(ms: number, lang: LangCode): string {
+  return new Intl.DateTimeFormat(lang === "hk" ? "zh-HK" : "ja-JP", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(new Date(ms));
+}
+
+const WEATHER_CONDITIONS: WeatherCondition[] = ["clear", "cloudy", "rain", "storm", "snow", "night"];
+const WEATHER_MODES: WeatherMode[] = ["auto", "manual", "live"];
+
+export function SeasonSheet() {
+  const lang = useArcanaStore((s) => s.lang);
+  const activeSheet = useArcanaStore((s) => s.activeSheet);
+  const seasonTab = useArcanaStore((s) => s.seasonTab);
+  const moments = useArcanaStore((s) => s.moments);
+  const customDates = useArcanaStore((s) => s.customDates);
+  const dialogueHistory = useArcanaStore((s) => s.dialogueHistory);
+  const weatherMode = useArcanaStore((s) => s.weatherMode);
+  const weatherManual = useArcanaStore((s) => s.weatherManual);
+  const weatherLive = useArcanaStore((s) => s.weatherLive);
+
+  const closeSheets = useArcanaStore((s) => s.closeSheets);
+  const setSeasonTab = useArcanaStore((s) => s.setSeasonTab);
+  const setWeatherMode = useArcanaStore((s) => s.setWeatherMode);
+  const setWeatherManual = useArcanaStore((s) => s.setWeatherManual);
+  const setWeatherLive = useArcanaStore((s) => s.setWeatherLive);
+  const addCustomDate = useArcanaStore((s) => s.addCustomDate);
+  const removeCustomDate = useArcanaStore((s) => s.removeCustomDate);
+  const replayLogEntry = useArcanaStore((s) => s.replayLogEntry);
+  const showToast = useArcanaStore((s) => s.showToast);
+
+  const [dateLabel, setDateLabel] = useState("");
+  const [dateMmDd, setDateMmDd] = useState("");
+  const [dateErr, setDateErr] = useState("");
+  const [fetchingCity, setFetchingCity] = useState<string | null>(null);
+  const [weatherErr, setWeatherErr] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const t = COPY[lang];
+  const isOpen = activeSheet === "season";
+  const eff = resolveEffectiveWeather(weatherMode, weatherManual, weatherLive, new Date());
+
+  const handleAddDate = (e: FormEvent) => {
+    e.preventDefault();
+    if (!dateLabel.trim() || !isValidMmDd(dateMmDd)) {
+      setDateErr(t.errBadMmDd);
+      return;
+    }
+    addCustomDate(dateLabel, dateMmDd);
+    setDateLabel("");
+    setDateMmDd("");
+    setDateErr("");
+  };
+
+  const handleCityFetch = async (lat: number, lon: number, label: string, key: string) => {
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    setFetchingCity(key);
+    setWeatherErr("");
+    try {
+      const snap = await fetchLiveWeather(lat, lon, label, ac.signal);
+      if (!ac.signal.aborted) {
+        setWeatherLive(snap);
+      }
+    } catch {
+      if (!ac.signal.aborted) {
+        setWeatherErr(t.weatherFetchErr);
+        showToast(t.weatherFetchErr);
+      }
+    } finally {
+      if (!ac.signal.aborted) {
+        setFetchingCity(null);
+      }
+    }
+  };
+
+  const handleGeoFetch = () => {
+    if (!("geolocation" in navigator)) {
+      setWeatherErr(t.weatherFetchErr);
+      return;
+    }
+    setFetchingCity("geo");
+    setWeatherErr("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        void handleCityFetch(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          lang === "hk" ? "目前位置" : "現在地",
+          "geo"
+        );
+      },
+      () => {
+        setFetchingCity(null);
+        setWeatherErr(t.weatherFetchErr);
+      },
+      { timeout: 8000 }
+    );
+  };
+
+  return (
+    <section
+      className={`sheet-panel is-modal-full${isOpen ? " is-open" : ""}`}
+      id="sheetSeason"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="seasonHeading"
+      aria-hidden={!isOpen}
+      inert={!isOpen}
+    >
+      <img className="sheet-top-ink" src="/assets/ui/top_frame.webp" width={960} height={160} alt="" aria-hidden="true" />
+      <div className="sheet-bar">
+        <div className="sheet-title-ornate">
+          <h2 className="sheet-title" id="seasonHeading">{t.seasonHeading}</h2>
+        </div>
+        <button
+          type="button"
+          className="sheet-close-sprite"
+          aria-label={lang === "hk" ? "關閉節令與足跡" : "閉じる"}
+          onClick={closeSheets}
+        />
+      </div>
+
+      <div className="sheet-body">
+        <div className="book-tabs">
+          {(["dates", "weather", "log"] as SeasonTab[]).map((key) => {
+            const label =
+              key === "dates" ? t.seasonTabDates : key === "weather" ? t.seasonTabWeather : t.seasonTabLog;
+            return (
+              <button
+                key={key}
+                type="button"
+                className="book-tab-btn"
+                data-season-tab={key}
+                aria-pressed={seasonTab === key}
+                onClick={() => setSeasonTab(key)}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {seasonTab === "dates" && (
+          <>
+            <div className="clock-ribbon">
+              <span className="clock-date-main">
+                {formatTodayHeading(lang, t.seasonLabels[eff.season])}
+              </span>
+              <span className="clock-date-sub">
+                {t.weatherConditions[eff.condition]}
+                {eff.tempC !== null ? ` · ${eff.tempC}°C` : ""}
+              </span>
+            </div>
+            <p className="clock-season-note">{t.seasonSub[eff.season]}</p>
+
+            <h3 className="section-kicker">{t.upcomingFestivals}</h3>
+            {FESTIVALS.map((f) => {
+              const days = daysUntilMmDd(f.date);
+              return (
+                <div key={f.date} className="ledger-row">
+                  <span>{pickText(f.label, lang)}</span>
+                  <span className="ledger-date">
+                    {f.date}
+                    {days !== null ? ` · ${t.daysUntilLabel(days)}` : ""}
+                  </span>
+                </div>
+              );
+            })}
+
+            <div className="ornate-divider" aria-hidden="true" />
+            <h3 className="section-kicker">{t.customDateHeading}</h3>
+            {customDates.map((cd) => {
+              const days = daysUntilMmDd(cd.date);
+              return (
+                <div key={cd.id} className="ledger-row">
+                  <span>{pickText(cd.label, lang)}</span>
+                  <div className="ledger-right-cluster">
+                    <span className="ledger-date">
+                      {cd.date}
+                      {days !== null ? ` · ${t.daysUntilLabel(days)}` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      className="star-mini-del"
+                      aria-label={`${t.deleteBtn} ${pickText(cd.label, lang)}`}
+                      onClick={() => removeCustomDate(cd.id)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            <form className="inline-step-form star-add-form" onSubmit={handleAddDate} noValidate style={{ marginTop: 12 }}>
+              <label className="sr-only" htmlFor="customDateLabelInput">{t.customDateLabelPh}</label>
+              <input
+                type="text"
+                id="customDateLabelInput"
+                className="ink-input"
+                value={dateLabel}
+                onChange={(e) => setDateLabel(e.target.value)}
+                placeholder={t.customDateLabelPh}
+                autoComplete="off"
+              />
+              <div className="star-add-row">
+                <label className="sr-only" htmlFor="customDateMmDdInput">{t.customDateMmDdPh}</label>
+                <input
+                  type="text"
+                  id="customDateMmDdInput"
+                  className="ink-input"
+                  style={{ width: 110 }}
+                  value={dateMmDd}
+                  onChange={(e) => setDateMmDd(e.target.value)}
+                  placeholder={t.customDateMmDdPh}
+                  autoComplete="off"
+                />
+                <button type="submit" className="arcana-btn arcana-btn-primary star-add-submit">
+                  {t.addDateBtn}
+                </button>
+              </div>
+              <p className="field-error" role="alert">{dateErr}</p>
+            </form>
+
+            <div className="ornate-divider" aria-hidden="true" />
+            <h3 className="section-kicker">{t.rescuedMoments} ({moments.length})</h3>
+            {moments.length === 0 ? (
+              <div className="empty-folio">
+                <p className="empty-title">{t.noMomentsTitle}</p>
+                <p className="empty-body">{t.noMomentsBody}</p>
+              </div>
+            ) : (
+              moments.map((m) => (
+                <div key={m.id} className="ledger-row">
+                  <div>
+                    <div style={{ color: "#fffaf7", fontFamily: "var(--font-hand)" }}>
+                      {pickText(m.title, lang)}
+                    </div>
+                    <div style={{ fontSize: 12, color: "var(--crimson-sin)", marginTop: 2 }}>
+                      {pickText(m.tag, lang)}
+                    </div>
+                  </div>
+                  <span className="ledger-time">{m.time}</span>
+                </div>
+              ))
+            )}
+          </>
+        )}
+
+        {seasonTab === "weather" && (
+          <>
+            <div className="opt-row">
+              <span className="opt-label">{t.weatherModeLabel}</span>
+              <div className="weather-chip-grid">
+                {WEATHER_MODES.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className="ink-tab"
+                    data-wmode={m}
+                    aria-pressed={weatherMode === m}
+                    onClick={() => setWeatherMode(m)}
+                  >
+                    {t.weatherModes[m]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="opt-row">
+              <span className="opt-label">{t.weatherModes.manual}</span>
+              <div className="weather-chip-grid">
+                {WEATHER_CONDITIONS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className="ink-tab"
+                    data-wcond={c}
+                    aria-pressed={weatherMode === "manual" && weatherManual === c}
+                    onClick={() => setWeatherManual(c)}
+                  >
+                    {t.weatherConditions[c]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="opt-row">
+              <span className="opt-label">{t.weatherModes.live}</span>
+              <p className="empty-body" style={{ margin: "6px 0 10px" }}>{t.weatherLiveHint}</p>
+              <div className="weather-fetch-grid">
+                {PRESET_CITIES.map((city) => (
+                  <button
+                    key={city.id}
+                    type="button"
+                    className="arcana-btn arcana-btn-ghost"
+                    disabled={fetchingCity !== null}
+                    onClick={() => void handleCityFetch(city.lat, city.lon, pickText(city.name, lang), city.id)}
+                  >
+                    {fetchingCity === city.id ? "..." : `${pickText(city.name, lang)} · ${t.weatherFetchBtn}`}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="arcana-btn arcana-btn-primary"
+                  disabled={fetchingCity !== null}
+                  onClick={handleGeoFetch}
+                >
+                  {fetchingCity === "geo" ? "..." : t.weatherGeoBtn}
+                </button>
+              </div>
+              {weatherLive && (
+                <p className="ledger-date" style={{ marginTop: 10 }}>
+                  {weatherLive.city}: {t.weatherConditions[weatherLive.condition]} · {weatherLive.tempC}°C ·{" "}
+                  {t.weatherUpdatedAt(formatClockStamp(weatherLive.fetchedAt, lang))}
+                </p>
+              )}
+              {weatherErr && <p className="field-error" role="alert">{weatherErr}</p>}
+            </div>
+          </>
+        )}
+
+        {seasonTab === "log" && (
+          <>
+            {dialogueHistory.length === 0 ? (
+              <div className="empty-folio">
+                <p className="empty-body">{t.dialogueLogEmpty}</p>
+              </div>
+            ) : (
+              dialogueHistory.map((entry) => (
+                <article key={entry.id} className="log-entry">
+                  <div className="log-entry-head">
+                    <span className="log-speaker">{pickText(entry.speaker, lang)}</span>
+                    <span className="ledger-time">{entry.time}</span>
+                  </div>
+                  <p className="log-text">{pickText(entry.text, lang)}</p>
+                  {entry.audio && (
+                    <button
+                      type="button"
+                      className="ink-text-action ink-text-action-accent"
+                      onClick={() => replayLogEntry(entry)}
+                    >
+                      {t.dialogueReplayLabel}
+                    </button>
+                  )}
+                </article>
+              ))
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

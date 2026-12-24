@@ -1,0 +1,3718 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Koi-Arcana</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Noto+Serif+HK:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    @font-face {
+      font-family: "TsukushiMincho";
+      src: url("./prototype_assets/fonts/TsukushiMincho.otf") format("opentype");
+      font-weight: 400 700;
+      font-display: swap;
+    }
+
+    :root {
+      --ink-void: #0d090b;
+      --ink-deep: #151012;
+      --ink-panel: rgba(16, 11, 13, 0.94);
+      --parchment: #efe5de;
+      --parchment-mid: #d5c5bc;
+      --parchment-muted: #b6a59c;
+      --parchment-ink: #1a1315;
+      --crimson-sin: #e05262;
+      --accent: #9b3247;
+      --accent-deep: #6b1d2e;
+      --accent-border: #d0808f;
+      --gold-focus: #ebd09b;
+      --ok: #84b892;
+      --font-mincho: "TsukushiMincho", "Noto Serif HK", "Yu Mincho", "PMingLiU", serif;
+      --font-hand: "Klee One", "TsukushiMincho", "Noto Serif HK", serif;
+      --shadow-hud: 0 4px 12px rgba(5, 2, 4, 0.62);
+      --stage-tint: rgba(20, 11, 16, 0.24);
+      --plate-filter: none;
+    }
+
+    [data-theme="warm_cabin"] {
+      --accent: #a6672b;
+      --accent-deep: #6e3f16;
+      --accent-border: #daa872;
+      --crimson-sin: #e29656;
+      --stage-tint: rgba(26, 16, 9, 0.22);
+      --plate-filter: hue-rotate(30deg) saturate(1.1);
+    }
+
+    [data-theme="moonlit_attic"] {
+      --accent: #4c6f9c;
+      --accent-deep: #294163;
+      --accent-border: #96b5dd;
+      --crimson-sin: #8ab4e8;
+      --stage-tint: rgba(9, 15, 27, 0.28);
+      --plate-filter: hue-rotate(218deg) saturate(0.95);
+    }
+
+    [data-theme="stained_cloister"] {
+      --accent: #a32c4c;
+      --accent-deep: #66172d;
+      --accent-border: #d98298;
+      --crimson-sin: #e45a73;
+      --stage-tint: rgba(22, 9, 15, 0.24);
+      --plate-filter: hue-rotate(-8deg) saturate(1.1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--ink-void);
+      color: var(--parchment);
+      font-family: var(--font-mincho);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100dvh;
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(64, 24, 34, 0.28), transparent 62%),
+        url("./prototype_assets/ui/log_base.webp");
+      background-size: cover;
+      background-position: center;
+    }
+
+    button, a[href], select, summary, input[type="range"], label[for] {
+      cursor: pointer;
+    }
+
+    button:disabled, input:disabled, select:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--gold-focus);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Portrait mobile game stage */
+    .game-shell {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      max-width: 430px;
+      max-height: 932px;
+      overflow: hidden;
+      background: var(--ink-void);
+      display: flex;
+      flex-direction: column;
+      isolation: isolate;
+    }
+
+    @media (min-width: 520px) {
+      body {
+        padding: 16px;
+      }
+      .game-shell {
+        width: 394px;
+        height: min(844px, calc(100dvh - 32px));
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        box-shadow: 0 30px 72px rgba(0, 0, 0, 0.86);
+      }
+    }
+
+    /* Full-bleed illustrated room */
+    .stage-bg-wrap {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .stage-bg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 42%;
+      display: block;
+      transition: opacity 0.28s ease;
+    }
+
+    .stage-bg-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(14, 9, 12, 0.52) 0%, rgba(14, 9, 12, 0.08) 26%, rgba(14, 9, 12, 0.14) 64%, rgba(12, 8, 10, 0.86) 100%),
+        var(--stage-tint);
+      pointer-events: none;
+    }
+
+    .stage-ink-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 120px;
+      width: 100%;
+      object-fit: cover;
+      object-position: bottom center;
+      opacity: 0.78;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .season-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Planted full-body standing character (no floating up and down) */
+    .character-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+    }
+
+    .character-hit {
+      position: relative;
+      left: 11%;
+      bottom: 14px;
+      height: 86%;
+      width: auto;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: auto;
+      background: transparent;
+    }
+
+    .character-stack {
+      position: relative;
+      height: 100%;
+      display: block;
+      transform-origin: 50% 100%;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .character-stack.is-shifting {
+      transform: rotate(0.55deg) scaleX(0.996);
+    }
+
+    .character-hit:hover .character-img-front {
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.62)) brightness(1.03);
+    }
+
+    .character-img {
+      height: 100%;
+      width: auto;
+      max-width: none;
+      display: block;
+      object-fit: contain;
+      filter: drop-shadow(0 14px 28px rgba(6, 3, 5, 0.68));
+      transition: opacity 0.24s ease;
+    }
+
+    .character-img-back {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .character-img-back.is-fading {
+      opacity: 1;
+    }
+
+    .character-img-front {
+      position: relative;
+      opacity: 1;
+    }
+
+    .character-img-front.is-entering {
+      opacity: 0;
+    }
+
+    .character-stage.is-loading .character-img-front {
+      opacity: 0.45;
+    }
+
+    .reduce-motion *,
+    .reduce-motion *::before,
+    .reduce-motion *::after {
+      transition-duration: 0.01ms !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Portrait Lobby HUD */
+    .hud-layer {
+      position: relative;
+      z-index: 6;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+    }
+
+    .hud-layer > * {
+      pointer-events: auto;
+    }
+
+    .hud-sq {
+      position: absolute;
+      width: 56px;
+      height: 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-image: url("./prototype_assets/ui/clue_frame.webp");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      filter: drop-shadow(var(--shadow-hud));
+      transition: transform 0.12s ease, filter 0.12s ease;
+      color: var(--parchment);
+    }
+
+    .hud-sq:hover {
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.78)) brightness(1.1);
+    }
+
+    .hud-sq:active {
+      transform: scale(0.96);
+    }
+
+    /* Top-left: Date & Season */
+    .hud-date {
+      top: max(16px, env(safe-area-inset-top));
+      left: 14px;
+      gap: 1px;
+    }
+
+    .hud-date-num {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      color: var(--parchment);
+    }
+
+    .hud-date-season {
+      font-size: 11px;
+      color: var(--crimson-sin);
+      line-height: 1.1;
+    }
+
+    /* Top-right 1 (upper): Settings clockwork gear */
+    .hud-settings-btn {
+      top: max(16px, env(safe-area-inset-top));
+      right: 14px;
+    }
+
+    /* Top-right 2 (lower, below Settings): Character & Room switcher using official chibi art */
+    .hud-stage-btn {
+      top: calc(max(16px, env(safe-area-inset-top)) + 66px);
+      right: 14px;
+      padding: 6px;
+      background-image: url("./prototype_assets/ui/evidence_frame.webp");
+    }
+
+    .hud-chibi-thumb {
+      width: 40px;
+      height: 40px;
+      object-fit: cover;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .hud-sprite-icon {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Mid-right stack: Quick Capture (+) and Voice toggle */
+    .hud-capture-btn {
+      top: 43%;
+      right: 14px;
+    }
+
+    .hud-plus-glyph {
+      font-size: 26px;
+      font-weight: 400;
+      line-height: 1;
+      color: var(--parchment);
+      margin-top: -2px;
+    }
+
+    .hud-audio-btn {
+      top: calc(43% + 66px);
+      right: 14px;
+    }
+
+    .hud-audio-state {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #675b5e;
+      border: 1px solid #120d0f;
+    }
+
+    .hud-audio-btn[aria-pressed="true"] .hud-audio-state {
+      background: var(--ok);
+    }
+
+    /* Mid-left: Sharp gothic Manosaba dialogue frame (no rounded SaaS corners) */
+    .dialogue-box {
+      position: absolute;
+      top: 39%;
+      left: 14px;
+      width: min(226px, 60vw);
+      padding: 11px 13px 12px 14px;
+      text-align: left;
+      background-color: var(--parchment);
+      background-image:
+        linear-gradient(180deg, rgba(244, 236, 230, 0.92), rgba(224, 211, 202, 0.95)),
+        url("./prototype_assets/ui/dialog_base.webp");
+      background-size: cover;
+      color: var(--parchment-ink);
+      border: 1px solid #23191c;
+      border-left: 3px solid var(--accent-deep);
+      box-shadow: 0 10px 26px rgba(6, 3, 5, 0.62);
+      transition: filter 0.14s ease;
+    }
+
+    .dialogue-box:hover {
+      filter: brightness(1.03);
+    }
+
+    .dialogue-box::before {
+      content: "";
+      position: absolute;
+      right: -7px;
+      top: 20px;
+      width: 12px;
+      height: 12px;
+      background: #dfd2c8;
+      border-top: 1px solid #23191c;
+      border-right: 1px solid #23191c;
+      transform: rotate(45deg);
+    }
+
+    .dialogue-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+      padding-bottom: 5px;
+      background-image: url("./prototype_assets/ui/subject_ul.webp");
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: 100% 3px;
+    }
+
+    .dialogue-speaker {
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-deep);
+      letter-spacing: 0.06em;
+    }
+
+    .dialogue-voice-icon {
+      width: 15px;
+      height: 15px;
+      object-fit: contain;
+      filter: brightness(0.28);
+      display: block;
+    }
+
+    .dialogue-text {
+      margin: 0;
+      font-family: var(--font-hand);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.58;
+      color: var(--parchment-ink);
+    }
+
+    /* Lower-left wider distressed action plate */
+    .hud-rescue-trigger {
+      position: absolute;
+      left: 14px;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      min-width: 204px;
+      max-width: 238px;
+      min-height: 56px;
+      padding: 10px 20px 10px 28px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      background-image: url("./prototype_assets/ui/btn_active.webp");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      filter: var(--plate-filter) drop-shadow(0 8px 18px rgba(7, 4, 6, 0.72));
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .hud-rescue-trigger:hover {
+      filter: var(--plate-filter) drop-shadow(0 10px 22px rgba(7, 4, 6, 0.86)) brightness(1.08);
+    }
+
+    .hud-rescue-trigger:active {
+      transform: translateY(1px);
+    }
+
+    .rescue-trig-meta {
+      font-size: 11px;
+      color: #f4dce0;
+      letter-spacing: 0.05em;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .rescue-trig-main {
+      font-family: var(--font-mincho);
+      font-size: 15px;
+      font-weight: 700;
+      color: #fffaf7;
+      letter-spacing: 0.06em;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
+    }
+
+    /* Bottom 3 Manosaba game dock tabs */
+    .bottom-dock {
+      position: relative;
+      z-index: 12;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 8px 10px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(13, 9, 11, 0) 0%, rgba(13, 9, 11, 0.92) 34%, rgba(13, 9, 11, 0.99) 100%);
+    }
+
+    .dock-btn {
+      position: relative;
+      min-height: 52px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background-image: url("./prototype_assets/ui/tab_default.webp");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      font-family: var(--font-mincho);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--parchment);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.94);
+      transition: filter 0.14s ease, transform 0.12s ease;
+    }
+
+    .dock-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .dock-btn:active {
+      transform: translateY(1px);
+    }
+
+    .dock-btn[aria-current="page"] {
+      background-image: url("./prototype_assets/ui/tab_active.webp");
+      filter: var(--plate-filter);
+      color: #fffaf7;
+    }
+
+    .dock-btn[aria-current="page"]:hover {
+      filter: var(--plate-filter) brightness(1.12);
+    }
+
+    .dock-crest {
+      width: 15px;
+      height: 15px;
+      object-fit: contain;
+      opacity: 0.42;
+    }
+
+    .dock-btn[aria-current="page"] .dock-crest {
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       RESCUE STAGE OVERLAY (Full-bleed ink mist + Manosaba parchment scroll)
+       No dark rounded card box, no generic bordered pills, no flat rectangles
+       ===================================================================== */
+    .rescue-drawer {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(68px + env(safe-area-inset-bottom));
+      z-index: 10;
+      padding: 26px 14px 14px;
+      background:
+        linear-gradient(180deg, rgba(13, 9, 11, 0) 0%, rgba(13, 9, 11, 0.88) 18%, rgba(13, 9, 11, 0.97) 100%);
+      transform: translateY(18px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .rescue-drawer.is-open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .rescue-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      background-image: url("./prototype_assets/ui/rule_sub_ul.webp");
+      background-repeat: no-repeat;
+      background-position: center bottom;
+      background-size: 100% 10px;
+    }
+
+    .ink-filter-group {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+
+    .ink-filter-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(213, 197, 188, 0.32);
+      margin: 0 5px;
+    }
+
+    .ink-tab {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 6px 10px;
+      font-family: var(--font-mincho);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--parchment-muted);
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 82%;
+      transition: color 0.14s ease, filter 0.14s ease;
+    }
+
+    .ink-tab:hover {
+      color: var(--parchment);
+    }
+
+    .ink-tab[aria-pressed="true"] {
+      background-image: url("./prototype_assets/ui/tab_active.webp");
+      filter: var(--plate-filter);
+      color: #fffaf7;
+      font-weight: 700;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+    }
+
+    .rescue-scroll {
+      position: relative;
+      padding: 16px 16px 15px;
+      background-color: #160f12;
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(128, 28, 46, 0.36), transparent 58%),
+        linear-gradient(180deg, rgba(16, 10, 13, 0.92), rgba(11, 7, 9, 0.96)),
+        url("./prototype_assets/ui/log_base.webp");
+      background-size: cover;
+      border-top: 1px solid rgba(255, 255, 255, 0.38);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.78);
+    }
+
+    .rescue-scroll-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      background-image: url("./prototype_assets/ui/subject_ul.webp");
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: 100% 3px;
+    }
+
+    .sin-tag {
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--crimson-sin);
+    }
+
+    .scroll-meta {
+      font-family: var(--font-mincho);
+      font-size: 12px;
+      color: var(--parchment-mid);
+      letter-spacing: 0.04em;
+    }
+
+    .rescue-scroll-title {
+      margin: 4px 0 14px;
+      font-family: var(--font-hand);
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.52;
+      color: #fffaf7;
+    }
+
+    .rescue-scroll-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 10px;
+    }
+
+    /* Native Manosaba sprite action plates */
+    .mano-btn {
+      min-height: 46px;
+      padding: 8px 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-mincho);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fffaf7;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.94);
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      transition: filter 0.14s ease, transform 0.12s ease;
+    }
+
+    .mano-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .mano-btn:active {
+      transform: translateY(1px);
+    }
+
+    .mano-btn-slate {
+      background-image: url("./prototype_assets/ui/btn_default.webp");
+    }
+
+    .mano-btn-crimson {
+      background-image: url("./prototype_assets/ui/btn_active.webp");
+      filter: var(--plate-filter);
+    }
+
+    .mano-btn-crimson:hover {
+      filter: var(--plate-filter) brightness(1.12);
+    }
+
+    .mano-btn-choice {
+      background-image: url("./prototype_assets/ui/choice_active.webp");
+      filter: var(--plate-filter);
+      padding: 10px 26px;
+    }
+
+    .mano-btn-choice:hover {
+      filter: var(--plate-filter) brightness(1.12);
+    }
+
+    .mano-btn-parchment {
+      background-image: url("./prototype_assets/ui/choice_default.webp");
+      color: var(--parchment-ink);
+      text-shadow: none;
+      padding: 10px 26px;
+    }
+
+    /* =====================================================================
+       GRIMOIRE / WITCHBOOK FULL SHEETS (No generic cards anywhere)
+       ===================================================================== */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 11;
+      background: rgba(7, 4, 6, 0.72);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .sheet-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet-panel {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: calc(68px + env(safe-area-inset-bottom));
+      z-index: 11;
+      display: flex;
+      flex-direction: column;
+      background-color: #130e10;
+      background-image:
+        linear-gradient(180deg, rgba(16, 11, 13, 0.88), rgba(11, 8, 10, 0.96)),
+        url("./prototype_assets/ui/log_base.webp");
+      background-size: cover;
+      transform: translateY(14px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .sheet-panel.is-modal-full {
+      bottom: 0;
+      z-index: 20;
+    }
+
+    .sheet-panel.is-open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Dramatic Manosaba ink-splatter ceiling edge */
+    .sheet-top-ink {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      width: 100%;
+      object-fit: cover;
+      object-position: top center;
+      opacity: 0.62;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .sheet-bar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: max(14px, env(safe-area-inset-top)) 12px 14px 16px;
+      background-image: url("./prototype_assets/ui/rule_sub_ul.webp");
+      background-repeat: no-repeat;
+      background-position: center bottom;
+      background-size: 94% 12px;
+      flex-shrink: 0;
+    }
+
+    .sheet-title-ornate {
+      position: relative;
+      padding: 4px 18px 4px 14px;
+      background-image: url("./prototype_assets/ui/rule_title_back.webp");
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: left center;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-family: var(--font-mincho);
+      font-size: 19px;
+      font-weight: 700;
+      color: #fffaf7;
+      letter-spacing: 0.1em;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92);
+    }
+
+    .sheet-actions-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sheet-close-sprite {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      background-image: url("./prototype_assets/ui/close_btn.webp");
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+    }
+
+    .sheet-close-sprite:hover {
+      filter: brightness(1.18);
+    }
+
+    .sheet-body {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 16px 26px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(213, 197, 188, 0.34) transparent;
+    }
+
+    .ornate-divider {
+      height: 14px;
+      width: 100%;
+      margin: 18px 0;
+      background-image: url("./prototype_assets/ui/note_ul.webp");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 100%;
+      opacity: 0.82;
+    }
+
+    .section-kicker {
+      margin: 0 0 10px;
+      padding-bottom: 6px;
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--crimson-sin);
+      background-image: url("./prototype_assets/ui/subject_ul.webp");
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: 100% 3px;
+    }
+
+    /* =====================================================================
+       GOALS LEDGER (Editorial chapters + real Manosaba baroque GaugeBase/Fill)
+       ===================================================================== */
+    .goal-chapter {
+      padding: 4px 0 8px;
+    }
+
+    .goal-chapter-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 0 8px 28px;
+      background-image: url("./prototype_assets/ui/evidence_name.webp");
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: 100% 34px;
+      margin-bottom: 10px;
+    }
+
+    .goal-chapter-title {
+      margin: 0;
+      font-family: var(--font-mincho);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fffaf7;
+    }
+
+    .goal-chapter-count {
+      font-family: var(--font-mincho);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--crimson-sin);
+      white-space: nowrap;
+      padding-bottom: 2px;
+    }
+
+    /* Real Manosaba baroque lozenge gauge */
+    .mano-gauge {
+      position: relative;
+      height: 28px;
+      width: 100%;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+    }
+
+    .mano-gauge-fill-wrap {
+      position: absolute;
+      left: 11.5%;
+      right: 11.5%;
+      top: 25%;
+      bottom: 33%;
+      overflow: hidden;
+      border-radius: 999px;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .mano-gauge-fill {
+      height: 100%;
+      background-image: url("./prototype_assets/ui/gauge_fill.webp");
+      background-size: 100% 100%;
+      background-position: left center;
+      filter: var(--plate-filter);
+      transition: width 0.25s ease;
+    }
+
+    .mano-gauge-bezel {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      pointer-events: none;
+    }
+
+    .ledger-steps {
+      list-style: none;
+      margin: 0 0 10px;
+      padding: 0;
+    }
+
+    .ledger-step-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 2px;
+      background-image: url("./prototype_assets/ui/subject_ul.webp");
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: 100% 2px;
+    }
+
+    .ledger-step-copy {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .ledger-step-title {
+      display: block;
+      font-family: var(--font-hand);
+      font-size: 15px;
+      color: var(--parchment);
+      line-height: 1.45;
+    }
+
+    .ledger-step-meta {
+      display: block;
+      font-size: 12px;
+      color: var(--parchment-muted);
+      margin-top: 2px;
+    }
+
+    .ledger-check-btn {
+      min-height: 44px;
+      min-width: 64px;
+      padding: 6px 14px;
+      background-image: url("./prototype_assets/ui/btn_default.webp");
+      background-size: 100% 100%;
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--parchment);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+      flex-shrink: 0;
+    }
+
+    .ledger-check-btn:hover {
+      background-image: url("./prototype_assets/ui/btn_active.webp");
+      filter: var(--plate-filter);
+    }
+
+    /* Ink-underlined bare input (no generic dark rounded input box) */
+    .ink-input-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .ink-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 4px 6px;
+      background: transparent;
+      border: 0;
+      border-bottom: 1.5px solid rgba(213, 197, 188, 0.45);
+      border-radius: 0;
+      color: #fffaf7;
+      font-family: var(--font-hand);
+      font-size: 15px;
+    }
+
+    .ink-input::placeholder {
+      color: #9e8d85;
+    }
+
+    .ink-input:focus {
+      border-bottom-color: var(--gold-focus);
+      outline: none;
+    }
+
+    .field-error {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: #f49ca5;
+      min-height: 16px;
+    }
+
+    .moments-banner-btn {
+      width: 100%;
+      min-height: 54px;
+      margin-top: 8px;
+      padding: 10px 46px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-image: url("./prototype_assets/ui/choice_default.webp");
+      background-size: 100% 100%;
+      color: var(--parchment-ink);
+      font-family: var(--font-mincho);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .moments-banner-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    /* =====================================================================
+       SHELF FOLIO (WitchBook tabs + ink-indexed reading + baroque ribbons)
+       ===================================================================== */
+    .book-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .book-tab-btn {
+      min-height: 44px;
+      padding: 6px 8px;
+      background-image: url("./prototype_assets/ui/tab_default.webp");
+      background-size: 100% 100%;
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--parchment-mid);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .book-tab-btn[aria-pressed="true"] {
+      background-image: url("./prototype_assets/ui/tab_active.webp");
+      filter: var(--plate-filter);
+      color: #fffaf7;
+    }
+
+    .folio-entry {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 0;
+      background-image: url("./prototype_assets/ui/subject_ul.webp");
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: 100% 2px;
+    }
+
+    .folio-numeral {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      background-image: url("./prototype_assets/ui/item_blot.webp");
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      font-family: var(--font-mincho);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--crimson-sin);
+    }
+
+    .folio-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .folio-title {
+      margin: 0 0 3px;
+      font-family: var(--font-hand);
+      font-size: 15px;
+      font-weight: 600;
+      color: #fffaf7;
+      line-height: 1.45;
+    }
+
+    .folio-note {
+      margin: 0 0 6px;
+      font-size: 12px;
+      color: var(--parchment-muted);
+    }
+
+    .folio-links {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .ink-text-action {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 6px 2px;
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--parchment);
+      border-bottom: 1px solid rgba(213, 197, 188, 0.45);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .ink-text-action:hover {
+      color: var(--gold-focus);
+      border-bottom-color: var(--gold-focus);
+    }
+
+    .ink-text-action-accent {
+      color: var(--crimson-sin);
+      border-bottom-color: var(--crimson-sin);
+    }
+
+    /* Shortcuts rendered as Manosaba ChoiceFrame baroque parchment banners */
+    .ribbon-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .shortcut-ribbon {
+      min-height: 52px;
+      padding: 10px 46px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      text-decoration: none;
+      background-image: url("./prototype_assets/ui/choice_default.webp");
+      background-size: 100% 100%;
+      color: var(--parchment-ink);
+      transition: filter 0.14s ease;
+    }
+
+    .shortcut-ribbon:hover {
+      filter: brightness(1.06);
+    }
+
+    .shortcut-ribbon-name {
+      font-family: var(--font-mincho);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .shortcut-ribbon-note {
+      font-size: 12px;
+      color: #4a393e;
+    }
+
+    /* =====================================================================
+       CHARACTER & STAGE SHEET (manosaba.com 原罪 dossier aesthetic)
+       ===================================================================== */
+    .sin-dossier {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 112px;
+      gap: 12px;
+      align-items: center;
+      padding: 16px 14px 16px 16px;
+      margin-bottom: 14px;
+      background-color: #0b0608;
+      background-image:
+        radial-gradient(circle at 22% 24%, rgba(145, 22, 42, 0.42), transparent 64%),
+        radial-gradient(circle at 80% 80%, rgba(92, 16, 28, 0.34), transparent 58%),
+        url("./prototype_assets/ui/log_base.webp");
+      background-size: cover;
+      border: 1px solid rgba(255, 255, 255, 0.44);
+    }
+
+    .sin-dossier-no {
+      font-family: var(--font-mincho);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--parchment-muted);
+      margin: 0 0 3px;
+    }
+
+    .sin-dossier-name {
+      margin: 0 0 12px;
+      font-family: var(--font-mincho);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+    }
+
+    .sin-label {
+      display: block;
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--crimson-sin);
+      margin-bottom: 3px;
+    }
+
+    .sin-value {
+      display: block;
+      font-family: var(--font-mincho);
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      line-height: 1.4;
+    }
+
+    .sin-portrait-frame {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      padding: 12px;
+      background-image: url("./prototype_assets/ui/person_frame.webp");
+      background-size: 100% 100%;
+      display: grid;
+      place-items: center;
+    }
+
+    .sin-portrait-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .chibi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .chibi-pick-btn {
+      min-height: 82px;
+      padding: 8px 4px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(14, 9, 11, 0.72);
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .chibi-pick-btn:hover {
+      border-color: rgba(255, 255, 255, 0.56);
+    }
+
+    .chibi-pick-btn[aria-pressed="true"] {
+      border-color: #ffffff;
+      background: rgba(107, 29, 46, 0.36);
+    }
+
+    .chibi-pick-img {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .chibi-pick-label {
+      font-family: var(--font-mincho);
+      font-size: 12px;
+      color: var(--parchment);
+      letter-spacing: 0.04em;
+    }
+
+    /* Sharp 0px manosaba.com gallery room plates */
+    .room-gallery {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .room-plate {
+      position: relative;
+      height: 84px;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      padding: 8px 10px;
+      text-align: left;
+    }
+
+    .room-plate[aria-pressed="true"] {
+      border: 1.5px solid #ffffff;
+      box-shadow: inset 0 0 0 2px var(--accent);
+    }
+
+    .room-plate-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+    }
+
+    .room-plate-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(12, 8, 10, 0.14) 0%, rgba(12, 8, 10, 0.88) 100%);
+      z-index: 1;
+    }
+
+    .room-plate-label {
+      position: relative;
+      z-index: 2;
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.94);
+    }
+
+    /* =====================================================================
+       SETTINGS PAGE (100% Manosaba Options sprites: ToggleOutline, DropDown, Slider)
+       ===================================================================== */
+    .opt-row {
+      padding: 14px 0;
+      background-image: url("./prototype_assets/ui/subject_ul.webp");
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: 100% 2px;
+    }
+
+    .opt-row-flex {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .opt-label {
+      display: block;
+      font-family: var(--font-mincho);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #fffaf7;
+    }
+
+    /* Authentic Manosaba two-segment ON | OFF painted toggle */
+    .mano-toggle {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 136px;
+      height: 50px;
+      flex-shrink: 0;
+      padding: 3px;
+      background-image: url("./prototype_assets/ui/toggle_outline.webp");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+    }
+
+    .mano-toggle-half {
+      min-height: 44px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mincho);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--parchment-muted);
+      background-image: url("./prototype_assets/ui/toggle_off.webp");
+      background-size: 100% 100%;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    }
+
+    .mano-toggle-half[aria-pressed="true"] {
+      background-image: url("./prototype_assets/ui/toggle_on.webp");
+      color: #171012;
+      text-shadow: none;
+    }
+
+    /* Authentic Manosaba distressed dropdown menu (replaces 1-click language switch) */
+    .mano-dropdown {
+      position: relative;
+      margin-top: 10px;
+    }
+
+    .mano-dd-trigger {
+      width: 100%;
+      min-height: 46px;
+      padding: 8px 34px 8px 14px;
+      text-align: left;
+      background-image: url("./prototype_assets/ui/dd_entry.webp");
+      background-size: 100% 100%;
+      font-family: var(--font-mincho);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #fffaf7;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+    }
+
+    .mano-dd-trigger[aria-expanded="true"],
+    .mano-dd-trigger:hover {
+      background-image: url("./prototype_assets/ui/dd_entry_hi.webp");
+      filter: var(--plate-filter);
+    }
+
+    .mano-dd-list {
+      display: none;
+      margin-top: 4px;
+      padding: 4px;
+      background-color: #171113;
+      background-image: url("./prototype_assets/ui/dd_outline.webp");
+      background-size: 100% 100%;
+    }
+
+    .mano-dd-list.is-open {
+      display: block;
+    }
+
+    .mano-dd-option {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 14px 8px 42px;
+      text-align: left;
+      background-image: url("./prototype_assets/ui/dd_item_off.webp");
+      background-size: 100% 100%;
+      font-family: var(--font-mincho);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--parchment);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .mano-dd-option:hover {
+      background-image: url("./prototype_assets/ui/dd_item_hi.webp");
+    }
+
+    .mano-dd-option[aria-selected="true"] {
+      background-image: url("./prototype_assets/ui/dd_item_on.webp");
+      color: #fffaf7;
+      font-weight: 700;
+    }
+
+    /* Authentic Manosaba slider */
+    .mano-slider-wrap {
+      position: relative;
+      height: 44px;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+    }
+
+    .mano-slider-track {
+      position: relative;
+      width: 100%;
+      height: 16px;
+      padding: 3px;
+      background-image: url("./prototype_assets/ui/slider_frame.webp");
+      background-size: 100% 100%;
+    }
+
+    .mano-slider-fill {
+      height: 100%;
+      background-image: url("./prototype_assets/ui/slider_fill.webp");
+      background-size: cover;
+    }
+
+    .mano-slider-knob {
+      position: absolute;
+      top: 50%;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      background-image: url("./prototype_assets/ui/slider_handle.webp");
+      background-size: contain;
+      background-repeat: no-repeat;
+      pointer-events: none;
+    }
+
+    .mano-slider-native {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+    }
+
+    /* Unboxed book colophon for About Koi-Arcana */
+    .colophon {
+      margin-top: 8px;
+      padding: 6px 2px 10px;
+    }
+
+    .colophon-title {
+      margin: 0 0 8px;
+      font-family: var(--font-mincho);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--crimson-sin);
+    }
+
+    .colophon-copy {
+      margin: 0;
+      font-family: var(--font-hand);
+      font-size: 14px;
+      line-height: 1.75;
+      color: var(--parchment-mid);
+    }
+
+    /* Season & Rescued moments ledger */
+    .clock-ribbon {
+      position: relative;
+      min-height: 76px;
+      padding: 14px 30px 14px 104px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      background-image: url("./prototype_assets/ui/clock_base.webp");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+    }
+
+    .clock-date-main {
+      font-family: var(--font-mincho);
+      font-size: 14px;
+      font-weight: 700;
+      color: #fffaf7;
+    }
+
+    .clock-date-sub {
+      font-family: var(--font-hand);
+      font-size: 12px;
+      color: var(--parchment-mid);
+    }
+
+    .ledger-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 0;
+      background-image: url("./prototype_assets/ui/subject_ul.webp");
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: 100% 2px;
+      font-size: 14px;
+    }
+
+    .ledger-date {
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--crimson-sin);
+      white-space: nowrap;
+    }
+
+    .ledger-time {
+      font-size: 12px;
+      color: var(--parchment-muted);
+      white-space: nowrap;
+    }
+
+    /* Quick Capture fields */
+    .cap-group {
+      margin-bottom: 16px;
+    }
+
+    .cap-label {
+      display: block;
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--crimson-sin);
+      margin-bottom: 8px;
+    }
+
+    .cap-select {
+      width: 100%;
+      min-height: 46px;
+      padding: 8px 38px 8px 14px;
+      appearance: none;
+      -webkit-appearance: none;
+      background-color: #1b1417;
+      background-image: url("./prototype_assets/ui/dd_entry.webp");
+      background-size: 100% 100%;
+      border: 0;
+      color: #fffaf7;
+      font-family: var(--font-mincho);
+      font-size: 14px;
+    }
+
+    .cap-select option {
+      background: #171113;
+      color: #fffaf7;
+    }
+
+    /* Empty states without generic dashed rounded boxes */
+    .empty-folio {
+      padding: 18px 8px;
+      text-align: center;
+    }
+
+    .empty-title {
+      margin: 0 0 6px;
+      font-family: var(--font-mincho);
+      font-size: 15px;
+      font-weight: 700;
+      color: #fffaf7;
+    }
+
+    .empty-body {
+      margin: 0 0 14px;
+      font-family: var(--font-hand);
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--parchment-mid);
+    }
+
+    /* Toast using Manosaba Toast_Simple */
+    .toast-banner {
+      position: absolute;
+      top: calc(max(16px, env(safe-area-inset-top)) + 64px);
+      left: 50%;
+      transform: translate(-50%, -8px);
+      z-index: 30;
+      min-width: 210px;
+      max-width: 310px;
+      padding: 10px 22px;
+      background-image: url("./prototype_assets/ui/toast_simple.webp");
+      background-size: 100% 100%;
+      color: #fffaf7;
+      font-family: var(--font-mincho);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-align: center;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.94);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast-banner.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .stage-loader {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      z-index: 28;
+      background: linear-gradient(90deg, transparent, var(--gold-focus), transparent);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .stage-loader.is-active {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body data-theme="sakura_library">
+  <div class="game-shell" id="appShell">
+    <h1 class="sr-only">Koi-Arcana</h1>
+
+    <div class="stage-loader" id="stageLoader" role="status" aria-live="polite" aria-label="載入中"></div>
+    <div class="toast-banner" id="toastBanner" role="status" aria-live="polite"></div>
+
+    <!-- Full-bleed illustrated room -->
+    <div class="stage-bg-wrap" aria-hidden="true">
+      <img
+        id="stageBgImg"
+        class="stage-bg"
+        src="./prototype_assets/bgs/sakura_library.webp"
+        width="1440"
+        height="720"
+        alt=""
+      >
+      <div class="stage-bg-scrim"></div>
+      <img
+        class="stage-ink-bottom"
+        src="./prototype_assets/ui/bottom_ink.webp"
+        width="960"
+        height="220"
+        alt=""
+      >
+    </div>
+
+    <canvas class="season-canvas" id="seasonCanvas" aria-hidden="true"></canvas>
+
+    <!-- Full-body standing character (feet planted, grounded multi-posture transitions + blinking) -->
+    <div class="character-stage" id="characterStage">
+      <button
+        type="button"
+        class="character-hit"
+        id="characterTapBtn"
+        aria-label="與二階堂希羅對話"
+      >
+        <span class="character-stack" id="characterStack">
+          <img
+            id="characterImgBack"
+            class="character-img character-img-back"
+            src="./prototype_assets/chars/hiro_default.webp"
+            width="387"
+            height="1040"
+            alt=""
+            aria-hidden="true"
+          >
+          <img
+            id="characterImg"
+            class="character-img character-img-front"
+            src="./prototype_assets/chars/hiro_default.webp"
+            width="387"
+            height="1040"
+            fetchpriority="high"
+            alt="二階堂希羅"
+          >
+        </span>
+      </button>
+    </div>
+
+    <!-- Main Portrait Lobby HUD -->
+    <main class="hud-layer" id="lobbyMain">
+      <!-- Top-left: Date & Season -->
+      <button
+        type="button"
+        class="hud-sq hud-date"
+        id="openSeasonBtn"
+        aria-label="檢視節令與足跡"
+      >
+        <span class="hud-date-num" id="hudDateNum">12/24</span>
+        <span class="hud-date-season" id="hudSeasonTag">冬至</span>
+      </button>
+
+      <!-- Top-right 1 (upper): Settings -->
+      <button
+        type="button"
+        class="hud-sq hud-settings-btn"
+        id="openSettingsBtn"
+        aria-label="開啟設定"
+      >
+        <img
+          class="hud-sprite-icon"
+          src="./prototype_assets/ui/menu_btn.webp"
+          width="180"
+          height="180"
+          alt=""
+          aria-hidden="true"
+        >
+      </button>
+
+      <!-- Top-right 2 (below Settings): Character & Room switcher using chibi icon art -->
+      <button
+        type="button"
+        class="hud-sq hud-stage-btn"
+        id="openStageBtn"
+        aria-label="切換同伴與書齋佈景"
+      >
+        <img
+          id="hudChibiImg"
+          class="hud-chibi-thumb"
+          src="./prototype_assets/chars/hiro_chibi.webp"
+          width="180"
+          height="180"
+          alt=""
+          aria-hidden="true"
+        >
+      </button>
+
+      <!-- Mid-left: Dialogue Box -->
+      <button
+        type="button"
+        class="dialogue-box"
+        id="dialogueBoxBtn"
+        aria-label="切換或重播語音對白"
+      >
+        <span class="dialogue-head">
+          <span class="dialogue-speaker" id="dialogueSpeaker">二階堂希羅</span>
+          <img
+            class="dialogue-voice-icon"
+            src="./prototype_assets/ui/voice_btn.webp"
+            width="120"
+            height="120"
+            alt=""
+            aria-hidden="true"
+          >
+        </span>
+        <p class="dialogue-text" id="dialogueText">啊，你看，差不多要開始了。</p>
+      </button>
+
+      <!-- Mid-right 1: Quick Capture (+) -->
+      <button
+        type="button"
+        class="hud-sq hud-capture-btn"
+        id="openCaptureBtn"
+        aria-label="隨手記下小事"
+      >
+        <span class="hud-plus-glyph" aria-hidden="true">+</span>
+      </button>
+
+      <!-- Mid-right 2: Audio toggle -->
+      <button
+        type="button"
+        class="hud-sq hud-audio-btn"
+        id="toggleAudioBtn"
+        aria-pressed="false"
+        aria-label="開啟語音與音效"
+      >
+        <img
+          class="hud-sprite-icon"
+          src="./prototype_assets/ui/voice_btn.webp"
+          width="120"
+          height="120"
+          alt=""
+          aria-hidden="true"
+        >
+        <span class="hud-audio-state" aria-hidden="true"></span>
+      </button>
+
+      <!-- Lower-left: Wider rectangular Spare-Time trigger -->
+      <button
+        type="button"
+        class="hud-rescue-trigger"
+        id="openRescueBtn"
+        aria-expanded="false"
+        aria-controls="rescueDrawer"
+      >
+        <span class="rescue-trig-meta" id="rescueTrigMeta">5m · 外出</span>
+        <span class="rescue-trig-main" id="rescueTrigMain">抽一張當下小事</span>
+      </button>
+
+      <!-- Spare-Time Ink-Mist Overlay (rebuilt without generic rounded box) -->
+      <section
+        class="rescue-drawer"
+        id="rescueDrawer"
+        aria-label="當下小事抽卡"
+        aria-hidden="true"
+      >
+        <div class="rescue-bar">
+          <div class="ink-filter-group" id="rescueFilterStrip">
+            <button type="button" class="ink-tab" data-dur="5" aria-pressed="true">5m</button>
+            <button type="button" class="ink-tab" data-dur="15" aria-pressed="false">15m</button>
+            <button type="button" class="ink-tab" data-dur="30" aria-pressed="false">30m</button>
+            <span class="ink-filter-sep" aria-hidden="true"></span>
+            <button type="button" class="ink-tab" data-ctx="anywhere" aria-pressed="true" id="ctxAnywhereChip">外出</button>
+            <button type="button" class="ink-tab" data-ctx="home" aria-pressed="false" id="ctxHomeChip">在家</button>
+          </div>
+          <button
+            type="button"
+            class="sheet-close-sprite"
+            id="closeRescueBtn"
+            aria-label="收起抽卡面板"
+          ></button>
+        </div>
+        <div id="rescueCardSlot"></div>
+      </section>
+    </main>
+
+    <div class="sheet-backdrop" id="sheetBackdrop"></div>
+
+    <!-- SHEET: GOALS -->
+    <section
+      class="sheet-panel"
+      id="sheetGoals"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="goalsHeading"
+      aria-hidden="true"
+    >
+      <img class="sheet-top-ink" src="./prototype_assets/ui/top_frame.webp" width="960" height="160" alt="" aria-hidden="true">
+      <div class="sheet-bar">
+        <div class="sheet-title-ornate">
+          <h2 class="sheet-title" id="goalsHeading">長期目標</h2>
+        </div>
+        <div class="sheet-actions-inline">
+          <button type="button" class="mano-btn mano-btn-slate" style="min-height:44px;padding:6px 14px;font-size:13px;" id="openNewGoalToggleBtn">+ 新目標</button>
+          <button type="button" class="sheet-close-sprite" data-close-sheet aria-label="關閉長期目標"></button>
+        </div>
+      </div>
+      <div class="sheet-body" id="goalsBody"></div>
+    </section>
+
+    <!-- SHEET: SHELF -->
+    <section
+      class="sheet-panel"
+      id="sheetShelf"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="shelfHeading"
+      aria-hidden="true"
+    >
+      <img class="sheet-top-ink" src="./prototype_assets/ui/top_frame.webp" width="960" height="160" alt="" aria-hidden="true">
+      <div class="sheet-bar">
+        <div class="sheet-title-ornate">
+          <h2 class="sheet-title" id="shelfHeading">書架與捷徑</h2>
+        </div>
+        <div class="sheet-actions-inline">
+          <button type="button" class="mano-btn mano-btn-slate" style="min-height:44px;padding:6px 14px;font-size:13px;" id="openNewShelfToggleBtn">+ 收藏</button>
+          <button type="button" class="sheet-close-sprite" data-close-sheet aria-label="關閉書架與捷徑"></button>
+        </div>
+      </div>
+      <div class="sheet-body" id="shelfBody"></div>
+    </section>
+
+    <!-- MODAL: QUICK CAPTURE (+) -->
+    <section
+      class="sheet-panel is-modal-full"
+      id="sheetCapture"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="captureHeading"
+      aria-hidden="true"
+    >
+      <img class="sheet-top-ink" src="./prototype_assets/ui/top_frame.webp" width="960" height="160" alt="" aria-hidden="true">
+      <div class="sheet-bar">
+        <div class="sheet-title-ornate">
+          <h2 class="sheet-title" id="captureHeading">隨手記下</h2>
+        </div>
+        <button type="button" class="sheet-close-sprite" data-close-sheet aria-label="關閉隨手記下"></button>
+      </div>
+      <div class="sheet-body">
+        <form id="captureForm" novalidate>
+          <div class="cap-group">
+            <label class="cap-label" for="captureTitleInput" id="captureTitleLabel">腦海剛閃過甚麼小事？</label>
+            <input
+              type="text"
+              id="captureTitleInput"
+              class="ink-input"
+              placeholder="例如：準備明天早餐"
+              autocomplete="off"
+            >
+            <p class="field-error" id="captureError" role="alert"></p>
+          </div>
+
+          <div class="cap-group">
+            <span class="cap-label" id="captureDurLabel">預計時間</span>
+            <div class="ink-filter-group" id="captureDurGroup">
+              <button type="button" class="ink-tab" data-cap-dur="5" aria-pressed="false">5m</button>
+              <button type="button" class="ink-tab" data-cap-dur="10" aria-pressed="true">10m</button>
+              <button type="button" class="ink-tab" data-cap-dur="15" aria-pressed="false">15m</button>
+              <button type="button" class="ink-tab" data-cap-dur="30" aria-pressed="false">30m</button>
+            </div>
+          </div>
+
+          <div class="cap-group">
+            <span class="cap-label" id="captureCtxLabel">適合場景</span>
+            <div class="ink-filter-group" id="captureCtxGroup">
+              <button type="button" class="ink-tab" data-cap-ctx="anywhere" aria-pressed="false" id="capCtxAnywhere">外出都做到</button>
+              <button type="button" class="ink-tab" data-cap-ctx="home" aria-pressed="true" id="capCtxHome">在家</button>
+            </div>
+          </div>
+
+          <div class="cap-group">
+            <span class="cap-label" id="captureKindLabel">性質</span>
+            <div class="ink-filter-group" id="captureKindGroup">
+              <button type="button" class="ink-tab" data-cap-kind="oneoff" aria-pressed="true" id="capKindOneoff">單次</button>
+              <button type="button" class="ink-tab" data-cap-kind="repeat" aria-pressed="false" id="capKindRepeat">可重複</button>
+            </div>
+          </div>
+
+          <div class="cap-group">
+            <label class="cap-label" for="captureGoalSelect" id="captureGoalLabel">關聯目標（可選）</label>
+            <select id="captureGoalSelect" class="cap-select"></select>
+          </div>
+
+          <button type="submit" class="mano-btn mano-btn-choice" style="width:100%;min-height:50px;margin-top:6px;" id="captureSubmitBtn">
+            記下這件事
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- MODAL: STAGE & CHARACTERS (with official 原罪 dossier) -->
+    <section
+      class="sheet-panel is-modal-full"
+      id="sheetStage"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="stageHeading"
+      aria-hidden="true"
+    >
+      <img class="sheet-top-ink" src="./prototype_assets/ui/top_frame.webp" width="960" height="160" alt="" aria-hidden="true">
+      <div class="sheet-bar">
+        <div class="sheet-title-ornate">
+          <h2 class="sheet-title" id="stageHeading">書齋與同伴</h2>
+        </div>
+        <button type="button" class="sheet-close-sprite" data-close-sheet aria-label="關閉書齋與同伴"></button>
+      </div>
+      <div class="sheet-body" id="stageBody"></div>
+    </section>
+
+    <!-- MODAL: SEASON & RESCUED MOMENTS -->
+    <section
+      class="sheet-panel is-modal-full"
+      id="sheetSeason"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="seasonHeading"
+      aria-hidden="true"
+    >
+      <img class="sheet-top-ink" src="./prototype_assets/ui/top_frame.webp" width="960" height="160" alt="" aria-hidden="true">
+      <div class="sheet-bar">
+        <div class="sheet-title-ornate">
+          <h2 class="sheet-title" id="seasonHeading">節令與足跡</h2>
+        </div>
+        <button type="button" class="sheet-close-sprite" data-close-sheet aria-label="關閉節令與足跡"></button>
+      </div>
+      <div class="sheet-body" id="seasonBody"></div>
+    </section>
+
+    <!-- MODAL: SETTINGS (Manosaba Options sprites + About colophon at bottom) -->
+    <section
+      class="sheet-panel is-modal-full"
+      id="sheetSettings"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settingsHeading"
+      aria-hidden="true"
+    >
+      <img class="sheet-top-ink" src="./prototype_assets/ui/top_frame.webp" width="960" height="160" alt="" aria-hidden="true">
+      <div class="sheet-bar">
+        <div class="sheet-title-ornate">
+          <h2 class="sheet-title" id="settingsHeading">設定</h2>
+        </div>
+        <button type="button" class="sheet-close-sprite" data-close-sheet aria-label="關閉設定"></button>
+      </div>
+      <div class="sheet-body" id="settingsBody"></div>
+    </section>
+
+    <!-- Bottom 3 wide dock buttons -->
+    <nav class="bottom-dock" aria-label="主導覽">
+      <button type="button" class="dock-btn" data-tab="now" aria-current="page" id="tabNowBtn">
+        <img class="dock-crest" src="./prototype_assets/ui/gauge_deco.webp" width="96" height="96" alt="" aria-hidden="true">
+        <span id="tabNowLabel">此刻</span>
+      </button>
+      <button type="button" class="dock-btn" data-tab="goals" id="tabGoalsBtn">
+        <img class="dock-crest" src="./prototype_assets/ui/gauge_deco.webp" width="96" height="96" alt="" aria-hidden="true">
+        <span id="tabGoalsLabel">目標</span>
+      </button>
+      <button type="button" class="dock-btn" data-tab="shelf" id="tabShelfBtn">
+        <img class="dock-crest" src="./prototype_assets/ui/gauge_deco.webp" width="96" height="96" alt="" aria-hidden="true">
+        <span id="tabShelfLabel">書架</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const I18N = {
+        hk: {
+          htmlLang: "zh-HK",
+          langName: "繁體中文（香港）",
+          tabNow: "此刻",
+          tabGoals: "目標",
+          tabShelf: "書架",
+          rescueTrigger: "抽一張當下小事",
+          ctxAnywhere: "外出",
+          ctxHome: "在家",
+          capCtxAnywhere: "外出都做到",
+          capCtxHome: "在家",
+          another: "換一張",
+          done: "完成",
+          goalsHeading: "長期目標",
+          newGoal: "+ 新目標",
+          shelfHeading: "書架與捷徑",
+          newShelf: "+ 收藏",
+          captureHeading: "隨手記下",
+          capturePrompt: "腦海剛閃過甚麼小事？",
+          capturePlaceholder: "例如：準備明天早餐",
+          captureDur: "預計時間",
+          captureCtx: "適合場景",
+          captureKind: "性質",
+          kindOneoff: "單次",
+          kindRepeat: "可重複",
+          captureGoal: "關聯目標（可選）",
+          noGoalLink: "不綁定目標（生活小事）",
+          saveCapture: "記下這件事",
+          stageHeading: "書齋與同伴",
+          seasonHeading: "節令與足跡",
+          settingsHeading: "設定",
+          sinHeading: "原罪",
+          winsThisMonth: function (n) { return "本月 " + n + " 次"; },
+          addStepPlaceholder: "寫下一個 15 分鐘內做到的小步驟",
+          addStepBtn: "加入",
+          errEmptyTask: "請先輸入一件想做的小事。",
+          errEmptyStep: "請先填寫步驟內容。",
+          errEmptyGoal: "請先輸入目標名稱。",
+          errEmptyShelf: "請先輸入標題。",
+          errBadUrl: "網址請以 https:// 或 http:// 開頭。",
+          noMatchTitle: "這個條件下暫時沒有待辦小事",
+          noMatchBody: "可以放寬時間或場景，或者隨手記下一個新想法。",
+          widenFilter: "顯示 30m · 在家",
+          openCaptureAction: "隨手記下一件",
+          toastSaved: "已收入當下抽卡池",
+          toastDone: "已記錄這個片刻",
+          toastSentNow: "已加入「此刻」抽卡池",
+          toastRead: "已標記為讀完",
+          toastAudioOn: "語音與音效已開啟",
+          toastAudioOff: "已切換為靜音",
+          toastReset: "已還原示範資料",
+          seasonTag: "冬至",
+          clockSub: "冬至剛過，夜長日短。",
+          upcomingFestivals: "近期節令與日子",
+          rescuedMoments: "已拾回的片刻",
+          noMomentsTitle: "未有已完成的片刻",
+          noMomentsBody: "由「此刻」完成任何一張小卡，就會記在這裏。",
+          roomsSec: "書齋佈景",
+          shelfAll: "全部",
+          shelfRead: "稍後細讀",
+          shelfShortcut: "常用捷徑",
+          sendToNow: "送到此刻",
+          markRead: "標為已讀",
+          shelfEmptyTitle: "這一欄暫時清空了",
+          shelfEmptyBody: "想留低稍後再看的文章或連結，按右上角即可收藏。",
+          settingLang: "對白與介面語言",
+          settingAudio: "語音與音效",
+          settingVol: "語音音量",
+          settingSeasonFx: "季節飄雪與微塵",
+          settingReset: "示範資料",
+          resetBtn: "還原預設",
+          aboutHeading: "關於 Koi-Arcana",
+          aboutCopy: "把想做的長遠目標拆成 15 分鐘內的小步驟，空閒時抽一張來做。平時閃過腦海的雜事和想讀的文章也可以先放進這裏，有空再看。",
+          generalTag: "生活小事",
+          shelfTag: "書架細讀",
+          newGoalNameLabel: "目標名稱",
+          newGoalPlaceholder: "例如：整理作品集",
+          saveGoalBtn: "建立目標",
+          cancelBtn: "取消",
+          shelfAddTitleLabel: "文章或書籤標題",
+          shelfAddTitlePh: "例如：英文口說跟讀清單",
+          shelfAddUrlLabel: "網址（可選）",
+          shelfAddKindLabel: "分類",
+          saveShelfBtn: "收藏到書架"
+        },
+        ja: {
+          htmlLang: "ja",
+          langName: "日本語",
+          tabNow: "いま",
+          tabGoals: "目標",
+          tabShelf: "書架",
+          rescueTrigger: "すきまの一枚を引く",
+          ctxAnywhere: "外出中",
+          ctxHome: "自宅で",
+          capCtxAnywhere: "どこでも",
+          capCtxHome: "自宅で",
+          another: "別の一枚",
+          done: "完了",
+          goalsHeading: "長期目標",
+          newGoal: "+ 新規目標",
+          shelfHeading: "書架と近道",
+          newShelf: "+ 追加",
+          captureHeading: "思いつきをメモ",
+          capturePrompt: "ふと浮かんだ小さな用事は？",
+          capturePlaceholder: "例：明日の朝食を下ごしらえする",
+          captureDur: "所要時間",
+          captureCtx: "場所",
+          captureKind: "種別",
+          kindOneoff: "一回限り",
+          kindRepeat: "くり返し",
+          captureGoal: "結びつける目標（任意）",
+          noGoalLink: "目標なし（日々の小事）",
+          saveCapture: "メモを残す",
+          stageHeading: "書斎と案内役",
+          seasonHeading: "季節と記録",
+          settingsHeading: "設定",
+          sinHeading: "原罪",
+          winsThisMonth: function (n) { return "今月 " + n + " 回"; },
+          addStepPlaceholder: "15分以内でできる一歩を追加",
+          addStepBtn: "追加",
+          errEmptyTask: "内容を入力してください。",
+          errEmptyStep: "一歩の内容を入力してください。",
+          errEmptyGoal: "目標名を入力してください。",
+          errEmptyShelf: "タイトルを入力してください。",
+          errBadUrl: "URLは https:// または http:// で始めてください。",
+          noMatchTitle: "この条件に合うカードはありません",
+          noMatchBody: "時間や場所を広げるか、新しいメモを残してみてください。",
+          widenFilter: "30m・自宅にする",
+          openCaptureAction: "新しくメモする",
+          toastSaved: "「いま」の候補に加えました",
+          toastDone: "ひとときを記録しました",
+          toastSentNow: "「いま」の候補へ送りました",
+          toastRead: "既読にしました",
+          toastAudioOn: "ボイスと効果音をオンにしました",
+          toastAudioOff: "ミュートにしました",
+          toastReset: "サンプルデータを戻しました",
+          seasonTag: "冬至",
+          clockSub: "冬至の翌朝。夜が長い季節。",
+          upcomingFestivals: "これからの節気と記念日",
+          rescuedMoments: "拾い集めたひととき",
+          noMomentsTitle: "まだ記録がありません",
+          noMomentsBody: "「いま」から一歩を終えると、ここへ残ります。",
+          roomsSec: "書斎の背景",
+          shelfAll: "すべて",
+          shelfRead: "あとで読む",
+          shelfShortcut: "よく使うリンク",
+          sendToNow: "いまへ送る",
+          markRead: "読了",
+          shelfEmptyTitle: "この棚は空です",
+          shelfEmptyBody: "気になった記事やリンクは右上の追加から置けます。",
+          settingLang: "表示・台詞の言語",
+          settingAudio: "ボイスと効果音",
+          settingVol: "ボイス音量",
+          settingSeasonFx: "季節の雪・光粒",
+          settingReset: "サンプルデータ",
+          resetBtn: "初期化",
+          aboutHeading: "Koi-Arcana について",
+          aboutCopy: "長い目標を15分以内の小さな一歩に分けておき、空いた時間に一枚だけ引いて進めるための手帖です。ふと思いついた用事や後で読みたい記事もここに置いておけます。",
+          generalTag: "日々の小事",
+          shelfTag: "書架より",
+          newGoalNameLabel: "目標名",
+          newGoalPlaceholder: "例：ポートフォリオを整える",
+          saveGoalBtn: "目標を作成",
+          cancelBtn: "閉じる",
+          shelfAddTitleLabel: "タイトル",
+          shelfAddTitlePh: "例：英語シャドーイング用クリップ集",
+          shelfAddUrlLabel: "URL（任意）",
+          shelfAddKindLabel: "分類",
+          saveShelfBtn: "書架へ置く"
+        }
+      };
+
+      const CHARACTERS = {
+        hiro: {
+          id: "hiro",
+          prisonerNo: "No. 659",
+          name: { hk: "二階堂希羅", ja: "二階堂ヒロ" },
+          shortName: { hk: "希羅", ja: "ヒロ" },
+          sin: { hk: "正義的執行者", ja: "正義の執行者" },
+          w: 387,
+          h: 1040,
+          lines: [
+            { mood: "greet", audio: "./prototype_assets/audio/voice/hiro_01.ogg", hk: "啊，你看，差不多要開始了。", ja: "ああほら、そろそろはじまる。" },
+            { mood: "thinking", audio: "./prototype_assets/audio/voice/hiro_02.ogg", hk: "太好了，還趕得切。另外，還有一件事想拜託你。", ja: "よかった、まだ間に合うな。もうひとつ、頼み事がある。" },
+            { mood: "guide", audio: "./prototype_assets/audio/voice/hiro_03.ogg", hk: "你不是在找東西嗎？那便得幫你找出來。", ja: "何をって、探し物があるんだろう？ならば見つけないと。" },
+            { mood: "smile", audio: "./prototype_assets/audio/voice/hiro_04.ogg", hk: "……謝謝。禮數應該要好好表達才對。", ja: "……ありがとう。礼は正しく伝えるべきだろうな。" },
+            { mood: "thinking", audio: "./prototype_assets/audio/voice/hiro_05.ogg", hk: "既然這樣，就由頭開始重新整理吧。", ja: "それなら、はじめから、やり直さないと。" },
+            { mood: "default", audio: "./prototype_assets/audio/voice/hiro_06.ogg", hk: "……沒甚麼。我們走吧。", ja: "……いや、なんでもない。行こう。" }
+          ],
+          doneLineIdx: 3,
+          swapLineIdx: 2,
+          captureLineIdx: 1
+        },
+        ema: {
+          id: "ema",
+          prisonerNo: "No. 658",
+          name: { hk: "櫻羽艾瑪", ja: "桜羽エマ" },
+          shortName: { hk: "艾瑪", ja: "エマ" },
+          sin: { hk: "受厭惡之人", ja: "忌み嫌われるもの" },
+          w: 446,
+          h: 1040,
+          lines: [
+            { mood: "smile", audio: "./prototype_assets/audio/voice/ema_01.ogg", hk: "不算甚麼大問題啦，沒事的！", ja: "大したことないよ、大丈夫！" },
+            { mood: "greet", audio: "./prototype_assets/audio/voice/ema_02.ogg", hk: "……嗯，明白了。我們來試試看吧……！", ja: "……うん。わかった。やってみよう……！" },
+            { mood: "smile", audio: "./prototype_assets/audio/voice/ema_03.ogg", hk: "嗯，完全沒問題！嘿咻！", ja: "うん、へーきへーき！ よいしょっと！" },
+            { mood: "thinking", audio: "./prototype_assets/audio/voice/ema_04.ogg", hk: "這裏放了甚麼書呢？", ja: "どんな本が置いてあるのかな。" },
+            { mood: "guide", audio: "./prototype_assets/audio/voice/ema_05.ogg", hk: "嗯，這點小事完全沒關係的。", ja: "うん、それくらいぜんぜんいいよ。" },
+            { mood: "default", audio: "./prototype_assets/audio/voice/ema_06.ogg", hk: "謝謝你願意告訴我。", ja: "ありがとう話してくれて。" }
+          ],
+          doneLineIdx: 2,
+          swapLineIdx: 1,
+          captureLineIdx: 5
+        },
+        sherry: {
+          id: "sherry",
+          prisonerNo: "No. 667",
+          name: { hk: "橘雪莉", ja: "橘シェリー" },
+          shortName: { hk: "雪莉", ja: "シェリー" },
+          sin: { hk: "毀滅偵探", ja: "破壊探偵《クラッシャー》" },
+          w: 472,
+          h: 1040,
+          lines: [
+            { mood: "greet", audio: "./prototype_assets/audio/voice/sherry_01.ogg", hk: "呀，這裏簡直就是適合休息的地方呢！", ja: "おお、ここは正に憩いの場ですね！" },
+            { mood: "guide", audio: "./prototype_assets/audio/voice/sherry_02.ogg", hk: "你不覺得有點安心嗎？", ja: "なんだか安心しません？" },
+            { mood: "thinking", audio: "./prototype_assets/audio/voice/sherry_03.ogg", hk: "不試試看，又怎會知道呢？", ja: "いえ、やってみないとわからないじゃないですか。" },
+            { mood: "smile", audio: "./prototype_assets/audio/voice/sherry_04.ogg", hk: "好厲害好厲害好厲害～！", ja: "すごいすごいすご～い！" },
+            { mood: "thinking", audio: "./prototype_assets/audio/voice/sherry_05.ogg", hk: "……那麼，我們重新整理一下目前的進度吧！", ja: "……では改めて、今の話の流れを整理しましょうか！" },
+            { mood: "default", audio: "./prototype_assets/audio/voice/sherry_06.ogg", hk: "時間有限，不如先四處看看吧！", ja: "時間も限られていますし、とりあえず見まわってみましょうか！" }
+          ],
+          doneLineIdx: 3,
+          swapLineIdx: 2,
+          captureLineIdx: 4
+        },
+        meruru: {
+          id: "meruru",
+          prisonerNo: "No. 670",
+          name: { hk: "冰上梅露露", ja: "氷上メルル" },
+          shortName: { hk: "梅露露", ja: "メルル" },
+          sin: { hk: "膽怯的天使", ja: "怯える天使" },
+          w: 418,
+          h: 1040,
+          lines: [
+            { mood: "guide", audio: "./prototype_assets/audio/voice/meruru_01.ogg", hk: "不、不要太勉強自己呀……？累了隨時都可以休息的。", ja: "む、無理はしないでくださいね……？疲れたらいつでも休んでください。" },
+            { mood: "smile", audio: "./prototype_assets/audio/voice/meruru_02.ogg", hk: "請喝點熱茶吧。", ja: "みなさん、あたたかいお茶をどうぞ。" },
+            { mood: "guide", audio: "./prototype_assets/audio/voice/meruru_03.ogg", hk: "要不要幫你沖一杯幫助安眠的花草茶……？", ja: "夜によく眠れるハーブティーを淹れましょうか……？" },
+            { mood: "thinking", audio: "./prototype_assets/audio/voice/meruru_04.ogg", hk: "做法跟之前一樣，請你加油……！", ja: "やり方はこれまでと変わらないので、頑張ってください……！" },
+            { mood: "greet", audio: "./prototype_assets/audio/voice/meruru_05.ogg", hk: "加、加油……！", ja: "ファ、ファイト……です！" },
+            { mood: "default", audio: "./prototype_assets/audio/voice/meruru_06.ogg", hk: "時間……還有很多的。", ja: "時間は……まだあります。" }
+          ],
+          doneLineIdx: 4,
+          swapLineIdx: 3,
+          captureLineIdx: 1
+        }
+      };
+
+      const ROOMS = [
+        { id: "sakura_library", bg: "./prototype_assets/bgs/sakura_library.webp", name: { hk: "櫻花書齋", ja: "桜の図書室" } },
+        { id: "warm_cabin", bg: "./prototype_assets/bgs/warm_cabin.webp", name: { hk: "暖燈木屋", ja: "灯りの木造部屋" } },
+        { id: "moonlit_attic", bg: "./prototype_assets/bgs/moonlit_attic.webp", name: { hk: "星夜閣樓", ja: "月明かりの屋根裏" } },
+        { id: "stained_cloister", bg: "./prototype_assets/bgs/stained_cloister.webp", name: { hk: "彩繪迴廊", ja: "ステンドグラス回廊" } }
+      ];
+
+      const FESTIVALS = [
+        { date: "12/24", hk: "平安夜 · 暖燈晚茶", ja: "クリスマスイブ・暖かい紅茶" },
+        { date: "01/01", hk: "元旦 · 新年第一頁", ja: "元日・新年の最初の頁" },
+        { date: "02/17", hk: "農曆新年 · 初一迎春", ja: "旧正月・迎春" },
+        { date: "09/25", hk: "中秋節 · 賞月點燈", ja: "中秋・月見と灯り" }
+      ];
+
+      const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+      const STORAGE_KEY = "koi_arcana_proto_v2";
+
+      function createDefaultState() {
+        return {
+          lang: "hk",
+          charId: "hiro",
+          roomId: "sakura_library",
+          audioEnabled: false,
+          voiceVolume: 78,
+          seasonFx: true,
+          filterDur: 5,
+          filterCtx: "anywhere",
+          lineIdx: 0,
+          cardOffset: 0,
+          goals: [
+            { id: "g_english", title: { hk: "提升英文", ja: "英語力を伸ばす" }, winsThisMonth: 4 },
+            { id: "g_cv", title: { hk: "寄出履歷", ja: "履歴書・CVを送る" }, winsThisMonth: 2 }
+          ],
+          tasks: [
+            { id: "t1", title: { hk: "跟讀 1 分鐘英文短片", ja: "1分の英語クリップをシャドーイング" }, dur: 5, ctx: "anywhere", kind: "repeat", goalId: "g_english", done: false },
+            { id: "t2", title: { hk: "閱讀一篇英文技術短評並記下兩個生詞", ja: "英語の短い記事を読み語彙を2つ控える" }, dur: 10, ctx: "anywhere", kind: "repeat", goalId: "g_english", done: false },
+            { id: "t3", title: { hk: "收緊履歷上 Koi-Jarvis 項目的兩個要點", ja: "CVのKoi-Jarvis欄を2行だけ簡潔に直す" }, dur: 10, ctx: "home", kind: "oneoff", goalId: "g_cv", done: false },
+            { id: "t4", title: { hk: "收藏三個感興趣的畢業生職位空缺", ja: "気になる新卒求人を3件ブックマークする" }, dur: 15, ctx: "anywhere", kind: "oneoff", goalId: "g_cv", done: false },
+            { id: "t5", title: { hk: "準備明天早餐（燕麥與水果）", ja: "明日の朝食を少し下ごしらえしておく" }, dur: 10, ctx: "home", kind: "oneoff", goalId: null, done: false },
+            { id: "t6", title: { hk: "整理書桌上三件不常用的小物", ja: "机の上の不要なものを3つだけ片づける" }, dur: 5, ctx: "home", kind: "repeat", goalId: null, done: false },
+            { id: "t7", title: { hk: "細讀《系統設計入門筆記》第一章", ja: "保存記事「システム設計メモ」第1章を読む" }, dur: 15, ctx: "anywhere", kind: "oneoff", goalId: null, fromShelf: true, done: false }
+          ],
+          shelf: [
+            { id: "s1", kind: "read", title: { hk: "系統設計入門筆記：快取與離線策略", ja: "システム設計メモ：キャッシュとオフライン設計" }, note: "15m · 技術筆記", url: "https://developer.mozilla.org/", inNow: true, read: false },
+            { id: "s2", kind: "read", title: { hk: "英文面試常見轉折句整理", ja: "英語面接でよく使うつなぎ表現集" }, note: "5m · 提升英文", url: "https://dictionary.cambridge.org/", inNow: false, read: false },
+            { id: "s3", kind: "read", title: { hk: "簡潔版個人履歷排版檢查清單", ja: "シンプルな履歴書レイアウト確認リスト" }, note: "10m · 寄出履歷", url: "https://github.com/", inNow: false, read: false },
+            { id: "s4", kind: "shortcut", title: { hk: "Anki 複習", ja: "Anki 復習" }, note: "每日記憶卡", url: "https://ankiweb.net/" },
+            { id: "s5", kind: "shortcut", title: { hk: "大學時間表", ja: "講義時間割" }, note: "固定課堂日程", url: "https://calendar.google.com/" },
+            { id: "s6", kind: "shortcut", title: { hk: "GitHub 倉庫", ja: "GitHub リポジトリ" }, note: "個人項目", url: "https://github.com/" },
+            { id: "s7", kind: "shortcut", title: { hk: "英文詞典", ja: "英英辞典" }, note: "即查用法", url: "https://dictionary.cambridge.org/" }
+          ],
+          moments: [
+            { id: "m1", title: { hk: "跟讀 1 分鐘英文新聞片段", ja: "1分の英語ニュースをシャドーイング" }, tag: { hk: "提升英文", ja: "英語力を伸ばす" }, time: "12/22 17:45" },
+            { id: "m2", title: { hk: "整理書包與充電線", ja: "鞄と充電ケーブルを整理" }, tag: { hk: "生活小事", ja: "日々の小事" }, time: "12/21 21:20" },
+            { id: "m3", title: { hk: "核對履歷上學歷年份格式", ja: "CVの学歴表記を整える" }, tag: { hk: "寄出履歷", ja: "履歴書・CVを送る" }, time: "12/20 15:10" }
+          ]
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          return Object.assign(createDefaultState(), JSON.parse(raw));
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      let state = loadState();
+      let activeSheetId = null;
+      let rescueOpen = false;
+      let shelfFilter = "all";
+      let showNewGoalForm = false;
+      let showNewShelfForm = false;
+      let langMenuOpen = false;
+      let currentMood = "default";
+      let blinkTimer = null;
+      let moodResetTimer = null;
+      let toastTimer = null;
+      let activeVoiceAudio = null;
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function tr(key) {
+        return I18N[state.lang][key];
+      }
+
+      function loc(obj) {
+        if (typeof obj === "string") return obj;
+        return obj[state.lang] || obj.hk || "";
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function playSfx(name) {
+        if (!state.audioEnabled) return;
+        const audio = new Audio("./prototype_assets/audio/sfx/" + name + ".flac");
+        audio.volume = Math.min(1, (state.voiceVolume / 100) * 0.55);
+        audio.play().catch(function () {});
+      }
+
+      function playVoice(url, forcePlay) {
+        if (!state.audioEnabled && !forcePlay) return;
+        if (activeVoiceAudio) {
+          activeVoiceAudio.pause();
+          activeVoiceAudio = null;
+        }
+        activeVoiceAudio = new Audio(url);
+        activeVoiceAudio.volume = Math.max(0, Math.min(1, state.voiceVolume / 100));
+        activeVoiceAudio.play().catch(function () {});
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toastBanner");
+        el.textContent = msg;
+        el.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.remove("is-visible");
+        }, 2200);
+      }
+
+      function pulseLoader() {
+        const el = document.getElementById("stageLoader");
+        const st = document.getElementById("characterStage");
+        el.classList.add("is-active");
+        st.classList.add("is-loading");
+        setTimeout(function () {
+          el.classList.remove("is-active");
+          st.classList.remove("is-loading");
+        }, 190);
+      }
+
+      function getChar() {
+        return CHARACTERS[state.charId] || CHARACTERS.hiro;
+      }
+
+      let idleShiftTimer = null;
+
+      function setCharacterMood(mood, holdMs, instant) {
+        const ch = getChar();
+        const nextSrc = "./prototype_assets/chars/" + ch.id + "_" + mood + ".webp";
+        const front = document.getElementById("characterImg");
+        const back = document.getElementById("characterImgBack");
+        const stack = document.getElementById("characterStack");
+        const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const changingPosture = !instant && !prefersReduced && front.getAttribute("src") !== nextSrc && mood !== "blink" && currentMood !== "blink";
+
+        currentMood = mood;
+        if (changingPosture) {
+          back.src = front.src;
+          back.width = front.width;
+          back.height = front.height;
+          back.classList.add("is-fading");
+          front.classList.add("is-entering");
+          stack.classList.add("is-shifting");
+          front.src = nextSrc;
+          front.width = ch.w;
+          front.height = ch.h;
+          front.alt = loc(ch.name);
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              front.classList.remove("is-entering");
+              back.classList.remove("is-fading");
+              setTimeout(function () { stack.classList.remove("is-shifting"); }, 260);
+            });
+          });
+        } else {
+          front.src = nextSrc;
+          front.width = ch.w;
+          front.height = ch.h;
+          front.alt = loc(ch.name);
+        }
+
+        clearTimeout(moodResetTimer);
+        if (holdMs && mood !== "default") {
+          moodResetTimer = setTimeout(function () {
+            setCharacterMood("default");
+          }, holdMs);
+        }
+      }
+
+      function scheduleIdlePostureShift() {
+        clearTimeout(idleShiftTimer);
+        const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (prefersReduced) return;
+        idleShiftTimer = setTimeout(function () {
+          if (!activeSheetId && !rescueOpen && (currentMood === "default" || currentMood === "guide")) {
+            setCharacterMood(currentMood === "default" ? "guide" : "default", 0);
+          }
+          scheduleIdlePostureShift();
+        }, 12000 + Math.random() * 5000);
+      }
+
+      function scheduleBlink() {
+        clearTimeout(blinkTimer);
+        const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (prefersReduced) return;
+        const wait = 3800 + Math.random() * 2800;
+        blinkTimer = setTimeout(function () {
+          if (currentMood === "default" && !activeSheetId) {
+            const ch = getChar();
+            const img = document.getElementById("characterImg");
+            img.src = "./prototype_assets/chars/" + ch.id + "_blink.webp";
+            setTimeout(function () {
+              if (currentMood === "default") {
+                img.src = "./prototype_assets/chars/" + ch.id + "_default.webp";
+              }
+              scheduleBlink();
+            }, 130);
+          } else {
+            scheduleBlink();
+          }
+        }, wait);
+      }
+
+      function speakLine(idx, allowAudio) {
+        const ch = getChar();
+        const line = ch.lines[idx % ch.lines.length];
+        state.lineIdx = idx % ch.lines.length;
+        document.getElementById("dialogueSpeaker").textContent = loc(ch.name);
+        document.getElementById("dialogueText").textContent = line[state.lang];
+        setCharacterMood(line.mood, line.mood === "default" ? 0 : 2800);
+        if (allowAudio) {
+          playVoice(line.audio, false);
+        }
+      }
+
+      /* Seasonal subtle drifting canvas */
+      const seasonCanvas = document.getElementById("seasonCanvas");
+      const sctx = seasonCanvas.getContext("2d");
+      let flakes = [];
+      let rafId = null;
+
+      function initFlakes() {
+        const rect = document.getElementById("appShell").getBoundingClientRect();
+        seasonCanvas.width = Math.max(320, Math.round(rect.width));
+        seasonCanvas.height = Math.max(560, Math.round(rect.height));
+        flakes = Array.from({ length: 20 }, function () {
+          return {
+            x: Math.random() * seasonCanvas.width,
+            y: Math.random() * seasonCanvas.height,
+            r: 1.1 + Math.random() * 2.0,
+            vy: 0.24 + Math.random() * 0.42,
+            vx: -0.14 + Math.random() * 0.28,
+            a: 0.14 + Math.random() * 0.32
+          };
+        });
+      }
+
+      function drawSeasonFrame() {
+        const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        sctx.clearRect(0, 0, seasonCanvas.width, seasonCanvas.height);
+        if (!state.seasonFx || prefersReduced) {
+          rafId = null;
+          return;
+        }
+        const tint = state.roomId === "sakura_library" ? "246, 224, 228" :
+                     state.roomId === "warm_cabin" ? "250, 220, 170" :
+                     "228, 236, 250";
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          f.y += f.vy;
+          f.x += f.vx + Math.sin(f.y * 0.014) * 0.16;
+          if (f.y > seasonCanvas.height + 6) {
+            f.y = -6;
+            f.x = Math.random() * seasonCanvas.width;
+          }
+          if (f.x < -6) f.x = seasonCanvas.width + 6;
+          if (f.x > seasonCanvas.width + 6) f.x = -6;
+          sctx.beginPath();
+          sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          sctx.fillStyle = "rgba(" + tint + "," + f.a + ")";
+          sctx.fill();
+        }
+        rafId = requestAnimationFrame(drawSeasonFrame);
+      }
+
+      function syncSeasonAnimation() {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        initFlakes();
+        drawSeasonFrame();
+      }
+
+      function getMatchingTasks() {
+        return state.tasks.filter(function (t) {
+          if (t.done) return false;
+          if (t.dur > state.filterDur) return false;
+          if (state.filterCtx === "anywhere" && t.ctx === "home") return false;
+          return true;
+        });
+      }
+
+      function findGoal(goalId) {
+        return state.goals.find(function (g) { return g.id === goalId; }) || null;
+      }
+
+      /* Render Spare-Time Scroll Overlay (rebuilt without generic cards) */
+      function renderRescueDrawer() {
+        const ctxText = state.filterCtx === "home" ? tr("ctxHome") : tr("ctxAnywhere");
+        document.getElementById("rescueTrigMeta").textContent = state.filterDur + "m · " + ctxText;
+        document.getElementById("rescueTrigMain").textContent = tr("rescueTrigger");
+
+        document.querySelectorAll("[data-dur]").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", String(Number(btn.dataset.dur) === state.filterDur));
+        });
+        document.querySelectorAll("[data-ctx]").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", String(btn.dataset.ctx === state.filterCtx));
+        });
+        document.getElementById("ctxAnywhereChip").textContent = tr("ctxAnywhere");
+        document.getElementById("ctxHomeChip").textContent = tr("ctxHome");
+
+        const slot = document.getElementById("rescueCardSlot");
+        const matches = getMatchingTasks();
+
+        if (matches.length === 0) {
+          slot.innerHTML =
+            '<div class="rescue-scroll">' +
+              '<div class="empty-folio" style="padding:6px 4px;">' +
+                '<p class="empty-title">' + tr("noMatchTitle") + '</p>' +
+                '<p class="empty-body">' + tr("noMatchBody") + '</p>' +
+                '<div class="rescue-scroll-actions">' +
+                  '<button type="button" class="mano-btn mano-btn-slate" id="widenFilterBtn">' + tr("widenFilter") + '</button>' +
+                  '<button type="button" class="mano-btn mano-btn-crimson" id="emptyCaptureBtn">' + tr("openCaptureAction") + '</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+          document.getElementById("widenFilterBtn").addEventListener("click", function () {
+            playSfx("notice");
+            state.filterDur = 30;
+            state.filterCtx = "home";
+            state.cardOffset = 0;
+            saveState();
+            renderRescueDrawer();
+          });
+          document.getElementById("emptyCaptureBtn").addEventListener("click", function () {
+            openSheet("sheetCapture");
+          });
+          return;
+        }
+
+        const idx = state.cardOffset % matches.length;
+        const task = matches[idx];
+        const goal = findGoal(task.goalId);
+        const tagLabel = goal ? loc(goal.title) : (task.fromShelf ? tr("shelfTag") : tr("generalTag"));
+        const taskCtxLabel = task.ctx === "home" ? tr("ctxHome") : tr("ctxAnywhere");
+
+        slot.innerHTML =
+          '<div class="rescue-scroll">' +
+            '<div class="rescue-scroll-head">' +
+              '<span class="sin-tag">' + escapeHtml(tagLabel) + '</span>' +
+              '<span class="scroll-meta">' + task.dur + 'm · ' + escapeHtml(taskCtxLabel) + ' · ' + (idx + 1) + '/' + matches.length + '</span>' +
+            '</div>' +
+            '<p class="rescue-scroll-title">' + escapeHtml(loc(task.title)) + '</p>' +
+            '<div class="rescue-scroll-actions">' +
+              '<button type="button" class="mano-btn mano-btn-slate" id="cardAnotherBtn">' + tr("another") + '</button>' +
+              '<button type="button" class="mano-btn mano-btn-choice" id="cardDoneBtn">' + tr("done") + '</button>' +
+            '</div>' +
+          '</div>';
+
+        document.getElementById("cardAnotherBtn").addEventListener("click", function () {
+          playSfx("page");
+          state.cardOffset = (state.cardOffset + 1) % matches.length;
+          saveState();
+          speakLine(getChar().swapLineIdx, true);
+          renderRescueDrawer();
+        });
+
+        document.getElementById("cardDoneBtn").addEventListener("click", function () {
+          completeTask(task.id);
+        });
+      }
+
+      function completeTask(taskId) {
+        const task = state.tasks.find(function (t) { return t.id === taskId; });
+        if (!task) return;
+        playSfx("decision");
+        if (task.kind === "oneoff") {
+          task.done = true;
+        } else {
+          state.cardOffset += 1;
+        }
+        const goal = findGoal(task.goalId);
+        if (goal) {
+          goal.winsThisMonth += 1;
+        }
+        const now = new Date();
+        const locale = state.lang === "hk" ? "zh-HK" : "ja-JP";
+        const stamp = new Intl.DateTimeFormat(locale, { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
+        state.moments.unshift({
+          id: "m_" + Date.now(),
+          title: task.title,
+          tag: goal ? goal.title : { hk: "生活小事", ja: "日々の小事" },
+          time: stamp
+        });
+        saveState();
+        speakLine(getChar().doneLineIdx, true);
+        showToast(tr("toastDone"));
+        renderRescueDrawer();
+        if (activeSheetId === "sheetGoals") renderGoalsSheet();
+        if (activeSheetId === "sheetSeason") renderSeasonSheet();
+      }
+
+      /* Render Goals Ledger (editorial chapters + baroque GaugeBase/Fill, zero generic cards) */
+      function renderGoalsSheet() {
+        const body = document.getElementById("goalsBody");
+        let html = "";
+
+        if (showNewGoalForm) {
+          html +=
+            '<form id="newGoalForm" novalidate style="margin-bottom:18px;">' +
+              '<label class="cap-label" for="newGoalInput">' + tr("newGoalNameLabel") + '</label>' +
+              '<input type="text" id="newGoalInput" class="ink-input" placeholder="' + escapeHtml(tr("newGoalPlaceholder")) + '" autocomplete="off">' +
+              '<p class="field-error" id="newGoalErr" role="alert"></p>' +
+              '<div class="rescue-scroll-actions" style="margin-top:8px;">' +
+                '<button type="button" class="mano-btn mano-btn-slate" id="cancelNewGoalBtn">' + tr("cancelBtn") + '</button>' +
+                '<button type="submit" class="mano-btn mano-btn-crimson">' + tr("saveGoalBtn") + '</button>' +
+              '</div>' +
+            '</form>' +
+            '<div class="ornate-divider" aria-hidden="true"></div>';
+        }
+
+        state.goals.forEach(function (g, idx) {
+          const steps = state.tasks.filter(function (t) { return t.goalId === g.id && !t.done; });
+          const pct = Math.min(100, Math.round((g.winsThisMonth / 8) * 100));
+          html +=
+            '<section class="goal-chapter">' +
+              '<div class="goal-chapter-head">' +
+                '<h3 class="goal-chapter-title">' + escapeHtml(loc(g.title)) + '</h3>' +
+                '<span class="goal-chapter-count">' + escapeHtml(tr("winsThisMonth")(g.winsThisMonth)) + '</span>' +
+              '</div>' +
+              '<div class="mano-gauge" aria-hidden="true">' +
+                '<div class="mano-gauge-fill-wrap"><div class="mano-gauge-fill" style="width:' + pct + '%"></div></div>' +
+                '<img class="mano-gauge-bezel" src="./prototype_assets/ui/gauge_base.webp" width="560" height="90" alt="">' +
+              '</div>';
+
+          if (steps.length === 0) {
+            html +=
+              '<div class="empty-folio" style="padding:10px 4px;">' +
+                '<p class="empty-body" style="margin:0;">' + (state.lang === "hk" ? "這個目標暫時沒有待辦小步驟，可以寫下一個 15 分鐘內做到的開始。" : "この目標の次の一歩はまだありません。15分以内の小さな一歩を追加できます。") + '</p>' +
+              '</div>';
+          } else {
+            html += '<ul class="ledger-steps">';
+            steps.forEach(function (st) {
+              const ctxTxt = st.ctx === "home" ? tr("ctxHome") : tr("ctxAnywhere");
+              html +=
+                '<li class="ledger-step-item">' +
+                  '<div class="ledger-step-copy">' +
+                    '<span class="ledger-step-title">' + escapeHtml(loc(st.title)) + '</span>' +
+                    '<span class="ledger-step-meta">' + st.dur + 'm · ' + escapeHtml(ctxTxt) + '</span>' +
+                  '</div>' +
+                  '<button type="button" class="ledger-check-btn" data-finish-step="' + st.id + '">' + tr("done") + '</button>' +
+                '</li>';
+            });
+            html += '</ul>';
+          }
+
+          html +=
+            '<form class="inline-step-form" data-goal-id="' + g.id + '" novalidate>' +
+              '<label class="sr-only" for="stepInput_' + g.id + '">' + tr("addStepPlaceholder") + '</label>' +
+              '<div class="ink-input-row">' +
+                '<input type="text" id="stepInput_' + g.id + '" class="ink-input" placeholder="' + escapeHtml(tr("addStepPlaceholder")) + '" autocomplete="off">' +
+                '<button type="submit" class="mano-btn mano-btn-crimson" style="min-height:44px;padding:6px 16px;flex-shrink:0;">' + tr("addStepBtn") + '</button>' +
+              '</div>' +
+              '<p class="field-error" id="stepErr_' + g.id + '" role="alert"></p>' +
+            '</form>' +
+          '</section>';
+
+          if (idx < state.goals.length - 1) {
+            html += '<div class="ornate-divider" aria-hidden="true"></div>';
+          }
+        });
+
+        html +=
+          '<div class="ornate-divider" aria-hidden="true"></div>' +
+          '<button type="button" class="moments-banner-btn" id="openMomentsFromGoalsBtn">' +
+            '<span>' + tr("rescuedMoments") + '</span>' +
+            '<span>' + state.moments.length + '</span>' +
+          '</button>';
+
+        body.innerHTML = html;
+
+        if (showNewGoalForm) {
+          document.getElementById("cancelNewGoalBtn").addEventListener("click", function () {
+            showNewGoalForm = false;
+            renderGoalsSheet();
+          });
+          document.getElementById("newGoalForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            const val = document.getElementById("newGoalInput").value.trim();
+            if (!val) {
+              document.getElementById("newGoalErr").textContent = tr("errEmptyGoal");
+              return;
+            }
+            playSfx("decision");
+            state.goals.push({ id: "g_" + Date.now(), title: { hk: val, ja: val }, winsThisMonth: 0 });
+            showNewGoalForm = false;
+            saveState();
+            renderCaptureGoalOptions();
+            renderGoalsSheet();
+            showToast(tr("toastSaved"));
+          });
+        }
+
+        body.querySelectorAll("[data-finish-step]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            completeTask(btn.dataset.finishStep);
+          });
+        });
+
+        body.querySelectorAll(".inline-step-form").forEach(function (form) {
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            const gid = form.dataset.goalId;
+            const input = document.getElementById("stepInput_" + gid);
+            const err = document.getElementById("stepErr_" + gid);
+            const val = input.value.trim();
+            if (!val) {
+              err.textContent = tr("errEmptyStep");
+              return;
+            }
+            playSfx("decision");
+            state.tasks.unshift({
+              id: "t_" + Date.now(),
+              title: { hk: val, ja: val },
+              dur: 10,
+              ctx: "anywhere",
+              kind: "oneoff",
+              goalId: gid,
+              done: false
+            });
+            saveState();
+            renderGoalsSheet();
+            renderRescueDrawer();
+            showToast(tr("toastSaved"));
+          });
+        });
+
+        document.getElementById("openMomentsFromGoalsBtn").addEventListener("click", function () {
+          openSheet("sheetSeason");
+        });
+      }
+
+      /* Render Shelf Folio (WitchBook tabs + Roman-numeral reading entries + baroque ribbons) */
+      function renderShelfSheet() {
+        const body = document.getElementById("shelfBody");
+        let html =
+          '<div class="book-tabs">' +
+            '<button type="button" class="book-tab-btn" data-sfilter="all" aria-pressed="' + (shelfFilter === "all") + '">' + tr("shelfAll") + '</button>' +
+            '<button type="button" class="book-tab-btn" data-sfilter="read" aria-pressed="' + (shelfFilter === "read") + '">' + tr("shelfRead") + '</button>' +
+            '<button type="button" class="book-tab-btn" data-sfilter="shortcut" aria-pressed="' + (shelfFilter === "shortcut") + '">' + tr("shelfShortcut") + '</button>' +
+          '</div>';
+
+        if (showNewShelfForm) {
+          html +=
+            '<form id="newShelfForm" novalidate style="margin-bottom:18px;">' +
+              '<div class="cap-group">' +
+                '<label class="cap-label" for="shelfTitleIn">' + tr("shelfAddTitleLabel") + '</label>' +
+                '<input type="text" id="shelfTitleIn" class="ink-input" placeholder="' + escapeHtml(tr("shelfAddTitlePh")) + '" autocomplete="off">' +
+              '</div>' +
+              '<div class="cap-group">' +
+                '<label class="cap-label" for="shelfUrlIn">' + tr("shelfAddUrlLabel") + '</label>' +
+                '<input type="url" id="shelfUrlIn" class="ink-input" placeholder="https://example.com" autocomplete="off">' +
+              '</div>' +
+              '<div class="cap-group">' +
+                '<label class="cap-label" for="shelfKindIn">' + tr("shelfAddKindLabel") + '</label>' +
+                '<select id="shelfKindIn" class="cap-select">' +
+                  '<option value="read">' + tr("shelfRead") + '</option>' +
+                  '<option value="shortcut">' + tr("shelfShortcut") + '</option>' +
+                '</select>' +
+              '</div>' +
+              '<p class="field-error" id="shelfFormErr" role="alert"></p>' +
+              '<div class="rescue-scroll-actions" style="margin-top:8px;">' +
+                '<button type="button" class="mano-btn mano-btn-slate" id="cancelShelfBtn">' + tr("cancelBtn") + '</button>' +
+                '<button type="submit" class="mano-btn mano-btn-crimson">' + tr("saveShelfBtn") + '</button>' +
+              '</div>' +
+            '</form>' +
+            '<div class="ornate-divider" aria-hidden="true"></div>';
+        }
+
+        const reads = state.shelf.filter(function (s) { return s.kind === "read" && !s.read; });
+        const shortcuts = state.shelf.filter(function (s) { return s.kind === "shortcut"; });
+
+        if (shelfFilter === "all" || shelfFilter === "read") {
+          html += '<h3 class="section-kicker">' + tr("shelfRead") + ' (' + reads.length + ')</h3>';
+          if (reads.length === 0) {
+            html +=
+              '<div class="empty-folio">' +
+                '<p class="empty-title">' + tr("shelfEmptyTitle") + '</p>' +
+                '<p class="empty-body">' + tr("shelfEmptyBody") + '</p>' +
+              '</div>';
+          } else {
+            reads.forEach(function (item, idx) {
+              const num = ROMAN[idx] || String(idx + 1);
+              html +=
+                '<article class="folio-entry">' +
+                  '<span class="folio-numeral" aria-hidden="true">' + num + '</span>' +
+                  '<div class="folio-body">' +
+                    '<h4 class="folio-title">' + escapeHtml(loc(item.title)) + '</h4>' +
+                    '<p class="folio-note">' + escapeHtml(item.note || "") + '</p>' +
+                    '<div class="folio-links">' +
+                      (!item.inNow ? '<button type="button" class="ink-text-action ink-text-action-accent" data-send-now="' + item.id + '">' + tr("sendToNow") + '</button>' : '') +
+                      '<button type="button" class="ink-text-action" data-mark-read="' + item.id + '">' + tr("markRead") + '</button>' +
+                    '</div>' +
+                  '</div>' +
+                '</article>';
+            });
+          }
+        }
+
+        if (shelfFilter === "all" || shelfFilter === "shortcut") {
+          if (shelfFilter === "all") {
+            html += '<div class="ornate-divider" aria-hidden="true"></div>';
+          }
+          html += '<h3 class="section-kicker">' + tr("shelfShortcut") + '</h3>';
+          html += '<div class="ribbon-list">';
+          shortcuts.forEach(function (sc) {
+            html +=
+              '<a class="shortcut-ribbon" href="' + escapeHtml(sc.url || "https://example.com") + '" target="_blank" rel="noopener noreferrer">' +
+                '<span class="shortcut-ribbon-name">' + escapeHtml(loc(sc.title)) + '</span>' +
+                '<span class="shortcut-ribbon-note">' + escapeHtml(sc.note || "") + '</span>' +
+              '</a>';
+          });
+          html += '</div>';
+        }
+
+        body.innerHTML = html;
+
+        body.querySelectorAll("[data-sfilter]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            playSfx("page");
+            shelfFilter = btn.dataset.sfilter;
+            renderShelfSheet();
+          });
+        });
+
+        if (showNewShelfForm) {
+          document.getElementById("cancelShelfBtn").addEventListener("click", function () {
+            showNewShelfForm = false;
+            renderShelfSheet();
+          });
+          document.getElementById("newShelfForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            const titleVal = document.getElementById("shelfTitleIn").value.trim();
+            const urlVal = document.getElementById("shelfUrlIn").value.trim();
+            const kindVal = document.getElementById("shelfKindIn").value;
+            const err = document.getElementById("shelfFormErr");
+            if (!titleVal) {
+              err.textContent = tr("errEmptyShelf");
+              return;
+            }
+            if (urlVal && !/^https?:\/\//i.test(urlVal)) {
+              err.textContent = tr("errBadUrl");
+              return;
+            }
+            playSfx("decision");
+            state.shelf.unshift({
+              id: "s_" + Date.now(),
+              kind: kindVal,
+              title: { hk: titleVal, ja: titleVal },
+              note: kindVal === "read" ? "10m" : (urlVal ? urlVal.replace(/^https?:\/\//, "").split("/")[0] : ""),
+              url: urlVal || "https://example.com",
+              inNow: false,
+              read: false
+            });
+            showNewShelfForm = false;
+            saveState();
+            renderShelfSheet();
+            showToast(tr("toastSaved"));
+          });
+        }
+
+        body.querySelectorAll("[data-send-now]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const item = state.shelf.find(function (s) { return s.id === btn.dataset.sendNow; });
+            if (!item) return;
+            playSfx("notice");
+            item.inNow = true;
+            state.tasks.unshift({
+              id: "t_s_" + Date.now(),
+              title: item.title,
+              dur: 10,
+              ctx: "anywhere",
+              kind: "oneoff",
+              goalId: null,
+              fromShelf: true,
+              done: false
+            });
+            saveState();
+            renderShelfSheet();
+            renderRescueDrawer();
+            showToast(tr("toastSentNow"));
+          });
+        });
+
+        body.querySelectorAll("[data-mark-read]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const item = state.shelf.find(function (s) { return s.id === btn.dataset.markRead; });
+            if (!item) return;
+            playSfx("decision");
+            item.read = true;
+            saveState();
+            renderShelfSheet();
+            showToast(tr("toastRead"));
+          });
+        });
+      }
+
+      /* Render Stage & Navigator Sheet (manosaba.com 原罪 dossier + chibi strip + sharp room gallery) */
+      function renderStageSheet() {
+        const body = document.getElementById("stageBody");
+        const cur = getChar();
+        let html =
+          '<section class="sin-dossier" aria-label="' + escapeHtml(loc(cur.name)) + '">' +
+            '<div>' +
+              '<p class="sin-dossier-no">' + escapeHtml(cur.prisonerNo) + '</p>' +
+              '<h3 class="sin-dossier-name">' + escapeHtml(loc(cur.name)) + '</h3>' +
+              '<span class="sin-label">' + tr("sinHeading") + '</span>' +
+              '<span class="sin-value">' + escapeHtml(loc(cur.sin)) + '</span>' +
+            '</div>' +
+            '<div class="sin-portrait-frame">' +
+              '<img class="sin-portrait-img" src="./prototype_assets/chars/' + cur.id + '_avatar.webp" width="160" height="160" alt="' + escapeHtml(loc(cur.name)) + '">' +
+            '</div>' +
+          '</section>';
+
+        html += '<div class="chibi-strip">';
+        Object.keys(CHARACTERS).forEach(function (cid) {
+          const ch = CHARACTERS[cid];
+          html +=
+            '<button type="button" class="chibi-pick-btn" data-pick-char="' + cid + '" aria-pressed="' + (state.charId === cid) + '">' +
+              '<img class="chibi-pick-img" src="./prototype_assets/chars/' + cid + '_chibi.webp" width="180" height="180" alt="">' +
+              '<span class="chibi-pick-label">' + escapeHtml(loc(ch.shortName)) + '</span>' +
+            '</button>';
+        });
+        html += '</div>';
+
+        html += '<div class="ornate-divider" aria-hidden="true"></div>';
+        html += '<h3 class="section-kicker">' + tr("roomsSec") + '</h3>';
+        html += '<div class="room-gallery">';
+        ROOMS.forEach(function (rm) {
+          html +=
+            '<button type="button" class="room-plate" data-pick-room="' + rm.id + '" aria-pressed="' + (state.roomId === rm.id) + '">' +
+              '<img class="room-plate-bg" src="' + rm.bg + '" width="1440" height="720" alt="">' +
+              '<span class="room-plate-scrim" aria-hidden="true"></span>' +
+              '<span class="room-plate-label">' + escapeHtml(loc(rm.name)) + '</span>' +
+            '</button>';
+        });
+        html += '</div>';
+
+        body.innerHTML = html;
+
+        body.querySelectorAll("[data-pick-char]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const cid = btn.dataset.pickChar;
+            if (state.charId === cid) return;
+            pulseLoader();
+            playSfx("decision");
+            state.charId = cid;
+            state.lineIdx = 0;
+            saveState();
+            syncStageVisuals();
+            speakLine(0, true);
+            renderStageSheet();
+          });
+        });
+
+        body.querySelectorAll("[data-pick-room]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const rid = btn.dataset.pickRoom;
+            if (state.roomId === rid) return;
+            pulseLoader();
+            playSfx("page");
+            state.roomId = rid;
+            saveState();
+            syncStageVisuals();
+            renderStageSheet();
+          });
+        });
+      }
+
+      function formatTodayHeading() {
+        const locale = state.lang === "hk" ? "zh-HK" : "ja-JP";
+        const base = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", weekday: "long" }).format(new Date());
+        return base + (state.lang === "hk" ? " · 仲冬" : "・仲冬");
+      }
+
+      function formatHudDate() {
+        const d = new Date();
+        return String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0");
+      }
+
+      /* Render Season & Rescued Moments Ledger */
+      function renderSeasonSheet() {
+        const body = document.getElementById("seasonBody");
+        let html =
+          '<div class="clock-ribbon">' +
+            '<span class="clock-date-main">' + escapeHtml(formatTodayHeading()) + '</span>' +
+            '<span class="clock-date-sub">' + tr("clockSub") + '</span>' +
+          '</div>';
+
+        html += '<h3 class="section-kicker">' + tr("upcomingFestivals") + '</h3>';
+        FESTIVALS.forEach(function (f) {
+          html +=
+            '<div class="ledger-row">' +
+              '<span>' + escapeHtml(f[state.lang]) + '</span>' +
+              '<span class="ledger-date">' + f.date + '</span>' +
+            '</div>';
+        });
+
+        html += '<div class="ornate-divider" aria-hidden="true"></div>';
+        html += '<h3 class="section-kicker">' + tr("rescuedMoments") + ' (' + state.moments.length + ')</h3>';
+
+        if (state.moments.length === 0) {
+          html +=
+            '<div class="empty-folio">' +
+              '<p class="empty-title">' + tr("noMomentsTitle") + '</p>' +
+              '<p class="empty-body">' + tr("noMomentsBody") + '</p>' +
+            '</div>';
+        } else {
+          state.moments.forEach(function (m) {
+            html +=
+              '<div class="ledger-row">' +
+                '<div>' +
+                  '<div style="color:#fffaf7;font-family:var(--font-hand);">' + escapeHtml(loc(m.title)) + '</div>' +
+                  '<div style="font-size:12px;color:var(--crimson-sin);margin-top:2px;">' + escapeHtml(loc(m.tag)) + '</div>' +
+                '</div>' +
+                '<span class="ledger-time">' + escapeHtml(m.time) + '</span>' +
+              '</div>';
+          });
+        }
+
+        body.innerHTML = html;
+      }
+
+      /* Render Settings using 100% Manosaba Options sprites (Dropdown + ON/OFF Toggle + Slider + Colophon) */
+      function renderSettingsSheet() {
+        const body = document.getElementById("settingsBody");
+        body.innerHTML =
+          '<div class="opt-row">' +
+            '<span class="opt-label" id="langSelectLabel">' + tr("settingLang") + '</span>' +
+            '<div class="mano-dropdown">' +
+              '<button type="button" class="mano-dd-trigger" id="langDropdownBtn" aria-haspopup="listbox" aria-expanded="' + langMenuOpen + '" aria-labelledby="langSelectLabel langDropdownBtn">' +
+                escapeHtml(tr("langName")) +
+              '</button>' +
+              '<div class="mano-dd-list' + (langMenuOpen ? ' is-open' : '') + '" id="langDropdownList" role="listbox" aria-labelledby="langSelectLabel">' +
+                '<button type="button" class="mano-dd-option" role="option" data-lang-choice="hk" aria-selected="' + (state.lang === "hk") + '">繁體中文（香港）</button>' +
+                '<button type="button" class="mano-dd-option" role="option" data-lang-choice="ja" aria-selected="' + (state.lang === "ja") + '">日本語</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="opt-row opt-row-flex">' +
+            '<span class="opt-label">' + tr("settingAudio") + '</span>' +
+            '<div class="mano-toggle" role="group" aria-label="' + escapeHtml(tr("settingAudio")) + '">' +
+              '<button type="button" class="mano-toggle-half" data-audio-set="on" aria-pressed="' + state.audioEnabled + '">ON</button>' +
+              '<button type="button" class="mano-toggle-half" data-audio-set="off" aria-pressed="' + (!state.audioEnabled) + '">OFF</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="opt-row">' +
+            '<div class="opt-row-flex">' +
+              '<label class="opt-label" for="voiceVolRange">' + tr("settingVol") + '</label>' +
+              '<span class="scroll-meta" id="voiceVolValue">' + state.voiceVolume + '%</span>' +
+            '</div>' +
+            '<div class="mano-slider-wrap">' +
+              '<div class="mano-slider-track" aria-hidden="true">' +
+                '<div class="mano-slider-fill" id="voiceVolFill" style="width:' + state.voiceVolume + '%"></div>' +
+                '<div class="mano-slider-knob" id="voiceVolKnob" style="left:' + state.voiceVolume + '%"></div>' +
+              '</div>' +
+              '<input type="range" id="voiceVolRange" class="mano-slider-native" min="0" max="100" value="' + state.voiceVolume + '">' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="opt-row opt-row-flex">' +
+            '<span class="opt-label">' + tr("settingSeasonFx") + '</span>' +
+            '<div class="mano-toggle" role="group" aria-label="' + escapeHtml(tr("settingSeasonFx")) + '">' +
+              '<button type="button" class="mano-toggle-half" data-season-set="on" aria-pressed="' + state.seasonFx + '">ON</button>' +
+              '<button type="button" class="mano-toggle-half" data-season-set="off" aria-pressed="' + (!state.seasonFx) + '">OFF</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="opt-row opt-row-flex">' +
+            '<span class="opt-label">' + tr("settingReset") + '</span>' +
+            '<button type="button" class="mano-btn mano-btn-slate" style="min-height:44px;padding:6px 18px;" id="setResetBtn">' + tr("resetBtn") + '</button>' +
+          '</div>' +
+
+          '<div class="ornate-divider" aria-hidden="true"></div>' +
+          '<section class="colophon" aria-labelledby="aboutHeading">' +
+            '<h3 class="colophon-title" id="aboutHeading">' + tr("aboutHeading") + '</h3>' +
+            '<p class="colophon-copy">' + tr("aboutCopy") + '</p>' +
+          '</section>';
+
+        document.getElementById("langDropdownBtn").addEventListener("click", function () {
+          langMenuOpen = !langMenuOpen;
+          playSfx("page");
+          renderSettingsSheet();
+        });
+
+        body.querySelectorAll("[data-lang-choice]").forEach(function (opt) {
+          opt.addEventListener("click", function () {
+            const nextLang = opt.dataset.langChoice;
+            langMenuOpen = false;
+            if (state.lang !== nextLang) {
+              state.lang = nextLang;
+              playSfx("decision");
+              saveState();
+              syncAllText();
+            }
+            renderSettingsSheet();
+          });
+        });
+
+        body.querySelectorAll("[data-audio-set]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const wantOn = btn.dataset.audioSet === "on";
+            if (state.audioEnabled !== wantOn) {
+              toggleAudio();
+              renderSettingsSheet();
+            }
+          });
+        });
+
+        const range = document.getElementById("voiceVolRange");
+        range.addEventListener("input", function () {
+          state.voiceVolume = Number(range.value);
+          document.getElementById("voiceVolValue").textContent = state.voiceVolume + "%";
+          document.getElementById("voiceVolFill").style.width = state.voiceVolume + "%";
+          document.getElementById("voiceVolKnob").style.left = state.voiceVolume + "%";
+          saveState();
+        });
+
+        body.querySelectorAll("[data-season-set]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const wantOn = btn.dataset.seasonSet === "on";
+            if (state.seasonFx !== wantOn) {
+              state.seasonFx = wantOn;
+              playSfx("notice");
+              saveState();
+              syncSeasonAnimation();
+              renderSettingsSheet();
+            }
+          });
+        });
+
+        document.getElementById("setResetBtn").addEventListener("click", function () {
+          const keepLang = state.lang;
+          const keepAudio = state.audioEnabled;
+          state = createDefaultState();
+          state.lang = keepLang;
+          state.audioEnabled = keepAudio;
+          saveState();
+          syncStageVisuals();
+          syncAllText();
+          renderSettingsSheet();
+          showToast(tr("toastReset"));
+        });
+      }
+
+      /* Navigation state */
+      function setRescueOpen(open) {
+        rescueOpen = open;
+        const drawer = document.getElementById("rescueDrawer");
+        const trig = document.getElementById("openRescueBtn");
+        drawer.classList.toggle("is-open", open);
+        drawer.setAttribute("aria-hidden", String(!open));
+        trig.setAttribute("aria-expanded", String(open));
+        trig.style.opacity = open ? "0" : "1";
+        trig.style.pointerEvents = open ? "none" : "auto";
+        if (open) {
+          renderRescueDrawer();
+        }
+      }
+
+      function closeAllSheets() {
+        langMenuOpen = false;
+        document.querySelectorAll(".sheet-panel").forEach(function (el) {
+          el.classList.remove("is-open");
+          el.setAttribute("aria-hidden", "true");
+        });
+        document.getElementById("sheetBackdrop").classList.remove("is-open");
+        activeSheetId = null;
+        setDockActive("now");
+      }
+
+      function openSheet(id) {
+        if (activeSheetId === id) {
+          closeAllSheets();
+          return;
+        }
+        langMenuOpen = false;
+        setRescueOpen(false);
+        document.querySelectorAll(".sheet-panel").forEach(function (el) {
+          const match = el.id === id;
+          el.classList.toggle("is-open", match);
+          el.setAttribute("aria-hidden", String(!match));
+        });
+        document.getElementById("sheetBackdrop").classList.add("is-open");
+        activeSheetId = id;
+        playSfx("page");
+
+        if (id === "sheetGoals") {
+          setDockActive("goals");
+          renderGoalsSheet();
+        } else if (id === "sheetShelf") {
+          setDockActive("shelf");
+          renderShelfSheet();
+        } else if (id === "sheetStage") {
+          renderStageSheet();
+        } else if (id === "sheetSeason") {
+          renderSeasonSheet();
+        } else if (id === "sheetSettings") {
+          renderSettingsSheet();
+        } else if (id === "sheetCapture") {
+          renderCaptureGoalOptions();
+          document.getElementById("captureError").textContent = "";
+          setTimeout(function () {
+            document.getElementById("captureTitleInput").focus();
+          }, 60);
+        }
+      }
+
+      function setDockActive(tab) {
+        document.querySelectorAll(".dock-btn").forEach(function (btn) {
+          if (btn.dataset.tab === tab) {
+            btn.setAttribute("aria-current", "page");
+          } else {
+            btn.removeAttribute("aria-current");
+          }
+        });
+      }
+
+      function toggleAudio() {
+        state.audioEnabled = !state.audioEnabled;
+        saveState();
+        syncAudioButton();
+        if (state.audioEnabled) {
+          showToast(tr("toastAudioOn"));
+          const ch = getChar();
+          playVoice(ch.lines[state.lineIdx % ch.lines.length].audio, true);
+        } else {
+          if (activeVoiceAudio) {
+            activeVoiceAudio.pause();
+            activeVoiceAudio = null;
+          }
+          showToast(tr("toastAudioOff"));
+        }
+      }
+
+      function syncAudioButton() {
+        const btn = document.getElementById("toggleAudioBtn");
+        btn.setAttribute("aria-pressed", String(state.audioEnabled));
+        btn.setAttribute("aria-label", state.audioEnabled ? (state.lang === "hk" ? "靜音語音與音效" : "音声をミュート") : (state.lang === "hk" ? "開啟語音與音效" : "音声をオンにする"));
+      }
+
+      function syncStageVisuals() {
+        const room = ROOMS.find(function (r) { return r.id === state.roomId; }) || ROOMS[0];
+        document.body.setAttribute("data-theme", room.id);
+        document.getElementById("stageBgImg").src = room.bg;
+        const ch = getChar();
+        document.getElementById("hudChibiImg").src = "./prototype_assets/chars/" + ch.id + "_chibi.webp";
+        document.getElementById("characterTapBtn").setAttribute("aria-label", (state.lang === "hk" ? "與" : "") + loc(ch.name) + (state.lang === "hk" ? "對話" : "と話す"));
+        setCharacterMood("default");
+        syncSeasonAnimation();
+      }
+
+      function renderCaptureGoalOptions() {
+        const sel = document.getElementById("captureGoalSelect");
+        let html = '<option value="">' + escapeHtml(tr("noGoalLink")) + '</option>';
+        state.goals.forEach(function (g) {
+          html += '<option value="' + g.id + '">' + escapeHtml(loc(g.title)) + '</option>';
+        });
+        sel.innerHTML = html;
+      }
+
+      function syncAllText() {
+        document.documentElement.lang = tr("htmlLang");
+        document.getElementById("hudDateNum").textContent = formatHudDate();
+        document.getElementById("tabNowLabel").textContent = tr("tabNow");
+        document.getElementById("tabGoalsLabel").textContent = tr("tabGoals");
+        document.getElementById("tabShelfLabel").textContent = tr("tabShelf");
+        document.getElementById("hudSeasonTag").textContent = tr("seasonTag");
+        document.getElementById("goalsHeading").textContent = tr("goalsHeading");
+        document.getElementById("openNewGoalToggleBtn").textContent = tr("newGoal");
+        document.getElementById("shelfHeading").textContent = tr("shelfHeading");
+        document.getElementById("openNewShelfToggleBtn").textContent = tr("newShelf");
+        document.getElementById("captureHeading").textContent = tr("captureHeading");
+        document.getElementById("captureTitleLabel").textContent = tr("capturePrompt");
+        document.getElementById("captureTitleInput").placeholder = tr("capturePlaceholder");
+        document.getElementById("captureDurLabel").textContent = tr("captureDur");
+        document.getElementById("captureCtxLabel").textContent = tr("captureCtx");
+        document.getElementById("capCtxAnywhere").textContent = tr("capCtxAnywhere");
+        document.getElementById("capCtxHome").textContent = tr("capCtxHome");
+        document.getElementById("captureKindLabel").textContent = tr("captureKind");
+        document.getElementById("capKindOneoff").textContent = tr("kindOneoff");
+        document.getElementById("capKindRepeat").textContent = tr("kindRepeat");
+        document.getElementById("captureGoalLabel").textContent = tr("captureGoal");
+        document.getElementById("captureSubmitBtn").textContent = tr("saveCapture");
+        document.getElementById("stageHeading").textContent = tr("stageHeading");
+        document.getElementById("seasonHeading").textContent = tr("seasonHeading");
+        document.getElementById("settingsHeading").textContent = tr("settingsHeading");
+
+        renderCaptureGoalOptions();
+        syncAudioButton();
+        speakLine(state.lineIdx, false);
+        renderRescueDrawer();
+        if (activeSheetId === "sheetGoals") renderGoalsSheet();
+        if (activeSheetId === "sheetShelf") renderShelfSheet();
+        if (activeSheetId === "sheetStage") renderStageSheet();
+        if (activeSheetId === "sheetSeason") renderSeasonSheet();
+      }
+
+      /* Wire events */
+      document.getElementById("openSeasonBtn").addEventListener("click", function () { openSheet("sheetSeason"); });
+      document.getElementById("openStageBtn").addEventListener("click", function () { openSheet("sheetStage"); });
+      document.getElementById("openSettingsBtn").addEventListener("click", function () { openSheet("sheetSettings"); });
+      document.getElementById("openCaptureBtn").addEventListener("click", function () { openSheet("sheetCapture"); });
+      document.getElementById("toggleAudioBtn").addEventListener("click", toggleAudio);
+
+      document.getElementById("openRescueBtn").addEventListener("click", function () {
+        playSfx("notice");
+        setRescueOpen(true);
+      });
+
+      document.getElementById("closeRescueBtn").addEventListener("click", function () {
+        playSfx("page");
+        setRescueOpen(false);
+      });
+
+      document.getElementById("characterTapBtn").addEventListener("click", function () {
+        speakLine(state.lineIdx + 1, true);
+      });
+
+      document.getElementById("dialogueBoxBtn").addEventListener("click", function () {
+        speakLine(state.lineIdx + 1, true);
+      });
+
+      document.getElementById("rescueFilterStrip").addEventListener("click", function (e) {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        playSfx("page");
+        if (btn.dataset.dur) {
+          state.filterDur = Number(btn.dataset.dur);
+          state.cardOffset = 0;
+        }
+        if (btn.dataset.ctx) {
+          state.filterCtx = btn.dataset.ctx;
+          state.cardOffset = 0;
+        }
+        saveState();
+        renderRescueDrawer();
+      });
+
+      document.querySelectorAll(".dock-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const tab = btn.dataset.tab;
+          if (tab === "now") {
+            closeAllSheets();
+          } else if (tab === "goals") {
+            openSheet("sheetGoals");
+          } else if (tab === "shelf") {
+            openSheet("sheetShelf");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-close-sheet]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          playSfx("page");
+          closeAllSheets();
+        });
+      });
+
+      document.getElementById("sheetBackdrop").addEventListener("click", closeAllSheets);
+
+      document.getElementById("openNewGoalToggleBtn").addEventListener("click", function () {
+        showNewGoalForm = !showNewGoalForm;
+        renderGoalsSheet();
+      });
+
+      document.getElementById("openNewShelfToggleBtn").addEventListener("click", function () {
+        showNewShelfForm = !showNewShelfForm;
+        renderShelfSheet();
+      });
+
+      let capDur = 10;
+      let capCtx = "home";
+      let capKind = "oneoff";
+
+      document.getElementById("captureDurGroup").addEventListener("click", function (e) {
+        const btn = e.target.closest("[data-cap-dur]");
+        if (!btn) return;
+        capDur = Number(btn.dataset.capDur);
+        this.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+      });
+
+      document.getElementById("captureCtxGroup").addEventListener("click", function (e) {
+        const btn = e.target.closest("[data-cap-ctx]");
+        if (!btn) return;
+        capCtx = btn.dataset.capCtx;
+        this.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+      });
+
+      document.getElementById("captureKindGroup").addEventListener("click", function (e) {
+        const btn = e.target.closest("[data-cap-kind]");
+        if (!btn) return;
+        capKind = btn.dataset.capKind;
+        this.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+      });
+
+      document.getElementById("captureForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const titleInput = document.getElementById("captureTitleInput");
+        const err = document.getElementById("captureError");
+        const val = titleInput.value.trim();
+        if (!val) {
+          err.textContent = tr("errEmptyTask");
+          titleInput.focus();
+          return;
+        }
+        err.textContent = "";
+        playSfx("decision");
+        const gid = document.getElementById("captureGoalSelect").value || null;
+        state.tasks.unshift({
+          id: "t_" + Date.now(),
+          title: { hk: val, ja: val },
+          dur: capDur,
+          ctx: capCtx,
+          kind: capKind,
+          goalId: gid,
+          done: false
+        });
+        state.cardOffset = 0;
+        saveState();
+        titleInput.value = "";
+        closeAllSheets();
+        speakLine(getChar().captureLineIdx, true);
+        renderRescueDrawer();
+        showToast(tr("toastSaved"));
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          if (langMenuOpen) {
+            langMenuOpen = false;
+            renderSettingsSheet();
+            return;
+          }
+          if (activeSheetId) {
+            closeAllSheets();
+          } else if (rescueOpen) {
+            setRescueOpen(false);
+          }
+        }
+      });
+
+      window.addEventListener("resize", syncSeasonAnimation);
+
+      /* Boot */
+      syncStageVisuals();
+      syncAllText();
+      scheduleBlink();
+      scheduleIdlePostureShift();
+    })();
+  </script>
+</body>
+</html>

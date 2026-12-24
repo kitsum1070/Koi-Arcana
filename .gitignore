@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local environment secrets (never commit)
+.env
+.env.local
+.env.*.local
+
+# Generated runtime assets copied from sibling ../manosaba by scripts/prepare_manosaba_pack.py
+public/assets/
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+*.log
+.playwright-cli/
