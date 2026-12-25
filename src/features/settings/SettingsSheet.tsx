@@ -13,7 +13,7 @@ const PREVIEW_MOODS: TouchMood[] = ["calm", "blush", "sparkle", "anger"];
 const DIALOGUE_OPTIONS: DialogueStyle[] = ["grimoire", "parchment", "inkstage"];
 const HARMONY_OPTIONS: ThemeHarmony[] = ["auto_room", "auto_character", "auto_weather", "festival_gold"];
 const LANG_OPTIONS: { code: LangCode; label: string }[] = [
-  { code: "hk", label: "繁體中文（香港）" },
+  { code: "hk", label: "繁體中文" },
   { code: "ja", label: "日本語" }
 ];
 

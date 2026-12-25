@@ -207,7 +207,7 @@ export interface CopyTable {
 export const COPY: Record<LangCode, CopyTable> = {
   hk: {
     htmlLang: "zh-HK",
-    langName: "繁體中文（香港）",
+    langName: "繁體中文",
     tabNow: "此刻",
     tabGoals: "目標",
     tabShelf: "書架",

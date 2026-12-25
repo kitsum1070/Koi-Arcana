@@ -1,0 +1,106 @@
+# character.category : lines. Same tokens as scenes.txt.
+
+ema.idle : ema_together ema_teaparty ema_talk 0103Adv15 Ema001:smile 0103Adv08 Ema008:guide 0205Adv06 Ema012:smile 0104Adv01 Ema007:thinking 0203Adv09 Ema005:smile 0101Trial10 Ema003:guide ema_warm ema_otsu
+ema.headpat : 0202Adv11 Ema006:blush ema_thanks
+ema.poke_angry : ema_shy
+ema.cold : 0202Adv01 Ema004:pensive ema_warm
+ema.night : ema_night
+ema.morning : ema_morning ema_wait
+ema.festival : ema_teaparty 0205Adv06 Ema012:smile
+
+hiro.idle : hiro_upright hiro_able hiro_sugar hiro_tidy hiro_nextwork 0201Adv14 Hiro014:thinking 0204Adv09 Hiro001:smile 0201Adv16 Hiro004:blush 0202Adv14 Hiro004:default 0205Adv07 Hiro012:pensive hiro_offer
+hiro.headpat : 0201Adv24 Hiro003:blush
+hiro.poke_surprised : hiro_what
+hiro.poke_angry : 0205Adv08 Hiro017:angry
+hiro.night : 0204Adv10 Hiro011:guide
+hiro.morning : hiro_breakfast hiro_eat
+hiro.festival : hiro_enjoyed
+
+anan.idle : anan_writer anan_thirsty 0203Adv09 AnAn008:guide 0205Trial17 AnAn005:guide AnAn001:default 0203Adv06 AnAn009:pensive 0203Bad01 AnAn002:blush 0205Trial15 AnAn004:thinking 0202Trial06 AnAn001:default 0205Adv07 AnAn001:default 0202Trial04 AnAn005:thinking 0206Trial08 AnAn002:smile
+anan.poke_surprised : 0102Trial09 AnAn013:surprised
+anan.poke_angry : 0205Trial17 AnAn007:angry 0203Adv10 AnAn001:angry
+anan.rain : 0202Adv15 AnAn001:surprised
+anan.night : anan_tired
+anan.clear : 0205Trial16 AnAn016:smile AnAn017:guide
+anan.festival : 0203Adv14 AnAn001:smile anan_omen
+
+noah.idle : noah_showoff noah_atelier noah_magic 0201Adv15 Noah003:thinking 0202Adv07 Noah002:smile Noah004:guide 0101Adv09 Noah008:smile 0201Adv19 Noah002:thinking 0203Adv14 Noah014:pensive 0101Adv07 Noah002:default 0105Adv10 Noah003:smile
+noah.headpat : noah_shy 0202Adv07 Noah001:blush
+noah.poke_angry : 0201Adv09 Noah001:angry
+noah.clear : 0201Adv09 Noah007:smile
+noah.morning : 0201Adv09 Noah007:smile
+noah.festival : 0202Adv07 Noah005:smile noah_play
+
+leia.idle : leia_opening leia_weather leia_lively 0202Adv07 Leia006:smile Leia010:greet 0202Adv02 Leia015:greet 0201Adv24 Leia007:smile 0203Adv09 Leia004:guide 0203Adv02 Leia020:greet 0202Adv17 Leia003:guide 0101Adv21 Leia003:greet
+leia.headpat : 0204Bad01 Leia018:blush
+leia.poke_surprised : leia_startle
+leia.rain : 0204Adv05 Leia005:pensive
+leia.cold : 0204Adv12 Leia007:pensive
+leia.night : leia_rest
+leia.morning : leia_try
+leia.clear : leia_weather
+leia.festival : leia_opening
+
+miria.idle : miria_movie miria_photo miria_kind 0201Adv17 Miria001:smile 0202Adv05 Miria011:thinking 0202Adv14 Miria015:guide 0205Adv07 Miria003:smile 0102Adv02 Miria005:blush 0102Adv11 Miria005:pensive miria_early
+miria.poke_surprised : miria_startled
+miria.poke_angry : 0102Adv05 Miria011:pensive
+miria.cold : 0204Adv12 Miria001:pensive
+miria.night : miria_goodnight 0203Trial12 Miria002:smile
+miria.morning : miria_early
+
+margo.idle : margo_tarot margo_library margo_money margo_hobby margo_escort 0102Bad01 Margo004:smile 0102Adv04 Margo009:guide 0205Trial08 Margo029:smile 0201Trial13 Margo027:smile 0205Trial09 Margo022:smile margo_pictures
+margo.headpat : 0102Trial06 Margo016:blush
+margo.poke_surprised : margo_what
+margo.poke_angry : margo_heard
+margo.night : 0105Trial08 Margo010:guide
+margo.festival : 0206Trial04 Margo005:smile margo_event
+
+nanoka.idle : nanoka_baker nanoka_think nanoka_observe nanoka_go 0202Adv09 Nanoka016:guide 0202Adv01 Nanoka003:pensive 0103Trial01 Nanoka004:default nanoka_time 0102Trial08 Nanoka010:smile nanoka_fine
+nanoka.headpat : nanoka_grateful
+nanoka.poke_surprised : 0101Adv28 Nanoka003:default
+nanoka.poke_angry : 0205Trial12 Nanoka030:blush
+nanoka.festival : 0102Trial08 Nanoka010:smile
+
+alisa.idle : alisa_care alisa_coop alisa_hammock alisa_nocoop 0204Adv01 Alisa006:smile 0201Adv15 Alisa006:thinking 0104Adv03 Alisa022:smile 0206Trial05 Alisa002:thinking 0202Adv07 Alisa004:default alisa_head
+alisa.poke_surprised : 0203Adv05 Alisa008:surprised
+alisa.poke_angry : alisa_tch
+alisa.rain : 0203Trial10 Alisa010:default
+alisa.night : 0204Adv10 Alisa002:default
+alisa.morning : 0103Adv17 Alisa002:guide
+alisa.festival : 0102Trial12 Alisa002:smile
+
+sherry.idle : sherry_invite sherry_detective sherry_again sherry_friends 0103Adv12 Sherry012:guide 0103Adv17 Sherry003:greet 0102Adv02 Sherry002:pensive 0204Adv01 Sherry004:greet 0201Adv04 Sherry003:guide 0103Adv12 Sherry001:smile sherry_tell
+sherry.headpat : 0103Adv01 Sherry009:smile sherry_please
+sherry.poke_surprised : 0102Adv04 Sherry002:surprised
+sherry.poke_angry : sherry_mean
+sherry.cold : sherry_soccer
+sherry.night : 0102Adv02 Sherry002:pensive
+sherry.morning : sherry_wake
+sherry.clear : sherry_weather 0103Adv12 Sherry001:smile
+sherry.festival : sherry_invite
+
+hanna.idle : hanna_sew hanna_teaparty hanna_laundry 0201Adv17 Hanna001:smile 0103Adv13 Hanna009:smile 0102Adv04 Hanna002:smile 0204Adv04 Hanna012:thinking 0203Adv08 Hanna009:guide 0103Adv12 Hanna001:smile hanna_nice
+hanna.headpat : 0203Adv02 Hanna008:blush
+hanna.poke_surprised : hanna_gasp
+hanna.poke_angry : hanna_noisy
+hanna.rain : 0202Adv14 Hanna003:surprised
+hanna.night : 0102Adv03 Hanna005:surprised
+hanna.morning : hanna_breakfast
+hanna.clear : 0103Adv12 Hanna001:smile
+hanna.festival : hanna_teaparty
+
+coco.idle : coco_hobby coco_oshi coco_signoff coco_magic coco_chat coco_collab coco_nobody coco_money 0201Adv19 Coco002:smile 0105Adv05 Coco001:pensive coco_keep
+coco.headpat : coco_glad
+coco.poke_angry : coco_noisy
+coco.cold : 0105Adv04 Coco010:pensive
+coco.night : 0102Adv14 Coco001:pensive
+coco.morning : 0103Adv17 Coco001:pensive
+
+meruru.idle : meruru_break meruru_smile meruru_bento meruru_walk meruru_help meruru_face 0103Adv15 Meruru003:smile Meruru002:surprised 0101Adv30 Meruru005:pensive 0105Bad01 Meruru018:smile 0105Bad02 Meruru025:thinking
+meruru.headpat : meruru_glad
+meruru.poke_surprised : meruru_startled
+meruru.cold : meruru_tea
+meruru.night : 0103Adv15 Meruru001:pensive
+meruru.morning : meruru_morning
+meruru.clear : meruru_walk
+meruru.festival : meruru_bento
