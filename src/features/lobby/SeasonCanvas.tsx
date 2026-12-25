@@ -35,12 +35,12 @@ interface Festoon {
 }
 
 const FESTOON_COUNT: Record<FestiveMotif, number> = {
-  snow: 14,
-  lantern: 6,
-  spark: 16,
-  petal: 14,
-  star: 18,
-  ember: 14
+  snow: 26,
+  lantern: 9,
+  spark: 24,
+  petal: 24,
+  star: 26,
+  ember: 22
 };
 
 const FESTIVE_GOLD = "250, 220, 148";

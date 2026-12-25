@@ -9,7 +9,7 @@ import {
 } from "../../data/weather";
 import { COPY, pickText } from "../../packs/i18n";
 import { getCharacterNameColors } from "../../packs/themes";
-import { upcomingFestivals } from "../../data/festivals";
+import { FESTIVAL_DEFS, festivalStampKey, resolveTodayFestival, upcomingFestivals } from "../../data/festivals";
 import type { LangCode, WeatherCondition, WeatherMode } from "../../packs/types";
 
 const UPCOMING_FESTIVAL_ROWS = 6;
@@ -55,7 +55,11 @@ export function SeasonSheet() {
   const removeCustomDate = useArcanaStore((s) => s.removeCustomDate);
   const replayLogEntry = useArcanaStore((s) => s.replayLogEntry);
   const showToast = useArcanaStore((s) => s.showToast);
+  const festivalStamps = useArcanaStore((s) => s.festivalStamps);
+  const collectFestivalStamp = useArcanaStore((s) => s.collectFestivalStamp);
+  const prefillCapture = useArcanaStore((s) => s.prefillCapture);
 
+  const [freshStamp, setFreshStamp] = useState<string | null>(null);
   const [dateLabel, setDateLabel] = useState("");
   const [dateMmDd, setDateMmDd] = useState("");
   const [dateErr, setDateErr] = useState("");
@@ -72,6 +76,18 @@ export function SeasonSheet() {
   const t = COPY[lang];
   const isOpen = activeSheet === "season";
   const eff = resolveEffectiveWeather(weatherMode, weatherManual, weatherLive, new Date());
+  const today = new Date();
+  const todayFestival = resolveTodayFestival(customDates, today);
+  const todayStampKey = todayFestival?.builtIn ? festivalStampKey(todayFestival.id, today) : null;
+  const stampedToday = todayStampKey !== null && festivalStamps.includes(todayStampKey);
+  const collectedCount = FESTIVAL_DEFS.filter((def) => festivalStamps.includes(festivalStampKey(def.id, today))).length;
+
+  const pressStamp = () => {
+    if (!todayFestival || !todayStampKey || stampedToday) return;
+    if (!collectFestivalStamp()) return;
+    setFreshStamp(todayStampKey);
+    showToast(t.toastStampCollected(pickText(todayFestival.name, lang)));
+  };
 
   const handleAddDate = (e: FormEvent) => {
     e.preventDefault();
@@ -188,6 +204,64 @@ export function SeasonSheet() {
             </div>
             <p className="clock-season-note">{t.seasonSub[eff.season]}</p>
 
+            {todayFestival && (
+              <section
+                className="festival-today"
+                id="festivalToday"
+                data-motif={todayFestival.motif}
+                aria-labelledby="festivalTodayName"
+              >
+                <div className="festival-today-head">
+                  {todayFestival.seal && (
+                    <span
+                      className={`seal-stamp${stampedToday ? " is-inked" : ""}${
+                        freshStamp === todayStampKey ? " is-fresh" : ""
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {pickText(todayFestival.seal, lang)}
+                    </span>
+                  )}
+                  <div className="festival-today-title">
+                    <p className="festival-today-kicker">{t.festivalTodayHeading}</p>
+                    <h3 className="festival-today-name" id="festivalTodayName">
+                      {pickText(todayFestival.name, lang)}
+                    </h3>
+                  </div>
+                </div>
+                <p className="festival-today-greeting">{pickText(todayFestival.greeting, lang)}</p>
+                {todayFestival.step && (
+                  <div className="festival-today-step">
+                    <span className="festival-step-label">{t.festivalStepLabel}</span>
+                    <p className="festival-step-text">{pickText(todayFestival.step, lang)}</p>
+                  </div>
+                )}
+                {todayFestival.builtIn && (
+                  <div className="festival-today-actions">
+                    {todayFestival.step && (
+                      <button
+                        type="button"
+                        className="arcana-btn"
+                        id="festivalStepBtn"
+                        onClick={() => prefillCapture(pickText(todayFestival.step!, lang))}
+                      >
+                        {t.festivalStepBtn}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="arcana-btn arcana-btn-primary"
+                      id="festivalStampBtn"
+                      aria-disabled={stampedToday}
+                      onClick={pressStamp}
+                    >
+                      {stampedToday ? t.festivalStampDone : t.festivalStampBtn}
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+
             <h3 className="section-kicker">{t.upcomingFestivals}</h3>
             {upcomingFestivals()
               .slice(0, UPCOMING_FESTIVAL_ROWS)
@@ -206,6 +280,36 @@ export function SeasonSheet() {
                   </span>
                 </div>
               ))}
+
+            <div className="ornate-divider" aria-hidden="true" />
+            <div className="stamp-album-head">
+              <h3 className="section-kicker" id="stampAlbumHeading">
+                {t.festivalAlbumHeading}
+              </h3>
+              <span className="stamp-album-count">{t.festivalAlbumCount(collectedCount, FESTIVAL_DEFS.length)}</span>
+            </div>
+            <ul className="stamp-album" id="stampAlbum" aria-labelledby="stampAlbumHeading">
+              {FESTIVAL_DEFS.map((def) => {
+                const key = festivalStampKey(def.id, today);
+                const collected = festivalStamps.includes(key);
+                return (
+                  <li
+                    key={def.id}
+                    className={`stamp-cell${collected ? " is-collected" : ""}`}
+                    data-stamp={def.id}
+                  >
+                    <span
+                      className={`seal-stamp${collected ? " is-inked" : ""}${freshStamp === key ? " is-fresh" : ""}`}
+                      aria-hidden="true"
+                    >
+                      {pickText(def.seal, lang)}
+                    </span>
+                    <span className="stamp-name">{pickText(def.name, lang)}</span>
+                    <span className="sr-only">{t.festivalStampState(collected)}</span>
+                  </li>
+                );
+              })}
+            </ul>
 
             <div className="ornate-divider" aria-hidden="true" />
             <h3 className="section-kicker">{t.customDateHeading}</h3>

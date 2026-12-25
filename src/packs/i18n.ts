@@ -38,6 +38,10 @@ export interface CopyTable {
   deleteBtn: string;
   editBtn: string;
   saveChangesBtn: string;
+  newGoalHeading: string;
+  editGoalHeading: string;
+  editStepHeading: string;
+  newShelfHeading: string;
   monthlyTargetLabel: string;
   undoBtn: string;
   shelfHeading: string;
@@ -133,6 +137,17 @@ export interface CopyTable {
   removeShareLabel: string;
   weatherUpdatedAt: (t: string) => string;
   upcomingFestivals: string;
+  festivalTodayHeading: string;
+  festivalStepLabel: string;
+  festivalStepBtn: string;
+  festivalStampBtn: string;
+  festivalStampDone: string;
+  festivalAlbumHeading: string;
+  festivalAlbumCount: (collected: number, total: number) => string;
+  festivalStampState: (collected: boolean) => string;
+  festivalComing: (name: string, days: number) => string;
+  festivalCountShort: (days: number) => string;
+  toastStampCollected: (name: string) => string;
   rescuedMoments: string;
   noMomentsTitle: string;
   noMomentsBody: string;
@@ -151,9 +166,11 @@ export interface CopyTable {
   settingBgmVol: string;
   settingBgmTrack: string;
   bgmAutoLabel: string;
+  bgmRandomLabel: string;
   settingTouchSfx: string;
   settingIdleSpeech: string;
   settingSeasonFx: string;
+  settingFestiveDecor: string;
   settingPostureSway: string;
   settingTouchVfx: string;
   vfxLabels: Record<TouchVfxStyle, string>;
@@ -217,6 +234,10 @@ export const COPY: Record<LangCode, CopyTable> = {
     deleteBtn: "移除",
     editBtn: "編輯",
     saveChangesBtn: "儲存變更",
+    newGoalHeading: "新目標",
+    editGoalHeading: "編輯目標",
+    editStepHeading: "編輯步驟",
+    newShelfHeading: "新增收藏",
     monthlyTargetLabel: "每月目標次數",
     undoBtn: "復原",
     shelfHeading: "書架與捷徑",
@@ -236,7 +257,7 @@ export const COPY: Record<LangCode, CopyTable> = {
     captureGoal: "關聯目標（可選）",
     noGoalLink: "不綁定目標（生活小事）",
     saveCapture: "記下這件事",
-    stageHeading: "書齋與同伴",
+    stageHeading: "同伴",
     stageModeSingle: "單人",
     stageModeDuo: "雙人對話",
     duoFrontLabel: "前景站位",
@@ -340,6 +361,17 @@ export const COPY: Record<LangCode, CopyTable> = {
     removeShareLabel: "移除連結",
     weatherUpdatedAt: (time) => `更新於 ${time}`,
     upcomingFestivals: "近期節令與日子",
+    festivalTodayHeading: "今日節令",
+    festivalStepLabel: "今日限定的一小步",
+    festivalStepBtn: "記下這一步",
+    festivalStampBtn: "蓋上印記",
+    festivalStampDone: "今年已蓋印",
+    festivalAlbumHeading: "節令印記",
+    festivalAlbumCount: (collected, total) => `今年已集 ${collected} / ${total}`,
+    festivalStampState: (collected) => (collected ? "已蓋印" : "未蓋印"),
+    festivalComing: (name, days) => `${name}還有 ${days} 日`,
+    festivalCountShort: (days) => `${days}日後`,
+    toastStampCollected: (name) => `已蓋上「${name}」印記`,
     rescuedMoments: "已拾回的片刻",
     noMomentsTitle: "未有已完成的片刻",
     noMomentsBody: "由「此刻」完成任何一張小卡，就會記在這裏。",
@@ -358,9 +390,11 @@ export const COPY: Record<LangCode, CopyTable> = {
     settingBgmVol: "背景音樂音量",
     settingBgmTrack: "背景曲目",
     bgmAutoLabel: "跟隨書齋",
+    bgmRandomLabel: "隨機曲目",
     settingTouchSfx: "觸碰音效",
     settingIdleSpeech: "閒時主動說話",
     settingSeasonFx: "天氣與季節粒子",
+    settingFestiveDecor: "節日佈置",
     settingPostureSway: "立繪動作擺動",
     settingTouchVfx: "觸碰視覺特效",
     vfxLabels: {
@@ -437,6 +471,10 @@ export const COPY: Record<LangCode, CopyTable> = {
     deleteBtn: "削除",
     editBtn: "編集",
     saveChangesBtn: "変更を保存",
+    newGoalHeading: "新規目標",
+    editGoalHeading: "目標を編集",
+    editStepHeading: "一歩を編集",
+    newShelfHeading: "書架に追加",
     monthlyTargetLabel: "毎月の目標回数",
     undoBtn: "戻す",
     shelfHeading: "書架と近道",
@@ -456,7 +494,7 @@ export const COPY: Record<LangCode, CopyTable> = {
     captureGoal: "結びつける目標（任意）",
     noGoalLink: "目標なし（日々の小事）",
     saveCapture: "メモを残す",
-    stageHeading: "書斎と案内役",
+    stageHeading: "案内役",
     stageModeSingle: "1人",
     stageModeDuo: "2人で会話",
     duoFrontLabel: "手前に表示",
@@ -560,6 +598,17 @@ export const COPY: Record<LangCode, CopyTable> = {
     removeShareLabel: "リンクを外す",
     weatherUpdatedAt: (time) => `${time} 更新`,
     upcomingFestivals: "これからの節気と記念日",
+    festivalTodayHeading: "本日の行事",
+    festivalStepLabel: "今日だけの小さな一歩",
+    festivalStepBtn: "この一歩をメモ",
+    festivalStampBtn: "印を押す",
+    festivalStampDone: "今年は押印済み",
+    festivalAlbumHeading: "行事の印帖",
+    festivalAlbumCount: (collected, total) => `今年 ${collected} / ${total}`,
+    festivalStampState: (collected) => (collected ? "押印済み" : "未押印"),
+    festivalComing: (name, days) => `${name}まであと ${days} 日`,
+    festivalCountShort: (days) => `あと${days}日`,
+    toastStampCollected: (name) => `「${name}」の印を押しました`,
     rescuedMoments: "拾い集めたひととき",
     noMomentsTitle: "まだ記録がありません",
     noMomentsBody: "「いま」から一歩を終えると、ここへ残ります。",
@@ -578,9 +627,11 @@ export const COPY: Record<LangCode, CopyTable> = {
     settingBgmVol: "BGM 音量",
     settingBgmTrack: "BGM 曲目",
     bgmAutoLabel: "書斎に合わせる",
+    bgmRandomLabel: "ランダム",
     settingTouchSfx: "タッチ効果音",
     settingIdleSpeech: "放置中のひとこと",
     settingSeasonFx: "天気・季節の演出",
+    settingFestiveDecor: "行事の飾りつけ",
     settingPostureSway: "立ち絵の揺れ",
     settingTouchVfx: "タッチ演出",
     vfxLabels: {

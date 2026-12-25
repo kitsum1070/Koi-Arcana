@@ -10,7 +10,9 @@ import type { CharacterId, PostureId } from "../../packs/types";
 import { RescueDrawer } from "../rescue/RescueDrawer";
 import { DialogueBox } from "./DialogueBox";
 import { SeasonCanvas } from "./SeasonCanvas";
-import { resolveTodayFestival } from "../../data/festivals";
+import { approachingFestival, resolveTodayFestival } from "../../data/festivals";
+import { FestivalTitleCard } from "./FestivalTitleCard";
+import { FestiveGarland } from "./FestiveGarland";
 import { useIdleSpeech } from "./useIdleSpeech";
 import { TouchVfxCanvas, type TouchVfxHandle } from "./TouchVfxCanvas";
 
@@ -220,6 +222,7 @@ export function LobbyStage() {
   const touchVfx = useArcanaStore((s) => s.touchVfx);
   const audioEnabled = useArcanaStore((s) => s.audioEnabled);
   const seasonFx = useArcanaStore((s) => s.seasonFx);
+  const festiveDecor = useArcanaStore((s) => s.festiveDecor);
   const customDates = useArcanaStore((s) => s.customDates);
   const weatherMode = useArcanaStore((s) => s.weatherMode);
   const weatherManual = useArcanaStore((s) => s.weatherManual);
@@ -267,6 +270,8 @@ export function LobbyStage() {
   const effWeather = resolveEffectiveWeather(weatherMode, weatherManual, weatherLive, now);
   const palette = resolveHarmonyPalette(themeHarmony, roomId, activeSpeakerId, effWeather.condition);
   const todayFestival = resolveTodayFestival(customDates, now);
+  const nextFestival = todayFestival ? null : approachingFestival(now);
+  const festiveMotif = festiveDecor && todayFestival ? todayFestival.motif : null;
 
   const [blinking, setBlinking] = useState(false);
   const vfxRef = useRef<TouchVfxHandle | null>(null);
@@ -373,7 +378,7 @@ export function LobbyStage() {
   const viewportClasses = `lobby-viewport${isDuo ? " is-duo" : ""}${characterFraming === "height" ? " is-height-framed" : ""}`;
 
   return (
-    <div className={viewportClasses} ref={stageRef} style={stageStyle}>
+    <div className={viewportClasses} ref={stageRef} style={stageStyle} data-festive={festiveMotif ?? undefined}>
       <div className="stage-bg-wrap" aria-hidden="true">
         <img className="stage-bg" src={room.bg} width={1440} height={720} alt="" />
         <div className={`stage-bg-scrim scrim-${effWeather.condition}`} />
@@ -418,7 +423,13 @@ export function LobbyStage() {
         })}
       </div>
 
+      {festiveMotif && <FestiveGarland motif={festiveMotif} paused={activeSheet !== null} />}
+
       <TouchVfxCanvas ref={vfxRef} style={touchVfx} accentHex={palette.crimsonSin} />
+
+      {festiveDecor && todayFestival && (
+        <FestivalTitleCard key={todayFestival.id} festival={todayFestival} lang={lang} />
+      )}
 
       <main className="hud-layer" id="lobbyMain">
         <button
@@ -436,13 +447,27 @@ export function LobbyStage() {
         {todayFestival && (
           <button
             type="button"
-            className="hud-festival-banner"
+            className="hud-festival-banner is-today"
             id="festivalBanner"
             data-festival={todayFestival.id}
             onClick={() => openSheet("season", "dates")}
           >
             <span className="hud-festival-name">{pickText(todayFestival.name, lang)}</span>
             <span className="sr-only">{t.seasonHeading}</span>
+          </button>
+        )}
+
+        {nextFestival && (
+          <button
+            type="button"
+            className="hud-festival-banner is-upcoming"
+            id="festivalCountdown"
+            data-festival={nextFestival.def.id}
+            aria-label={`${t.festivalComing(pickText(nextFestival.def.name, lang), nextFestival.daysUntil)}，${t.seasonHeading}`}
+            onClick={() => openSheet("season", "dates")}
+          >
+            <span className="hud-festival-name" aria-hidden="true">{pickText(nextFestival.def.name, lang)}</span>
+            <span className="hud-festival-count" aria-hidden="true">{t.festivalCountShort(nextFestival.daysUntil)}</span>
           </button>
         )}
 

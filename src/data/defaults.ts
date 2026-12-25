@@ -22,6 +22,8 @@ export function createDefaultPersistedState(): PersistedArcanaState {
     touchVfx: "petals",
     touchSfx: true,
     idleSpeech: true,
+    festiveDecor: true,
+    festivalStamps: [],
     dialogueStyle: "grimoire",
     themeHarmony: "auto_room",
     weatherMode: "auto",

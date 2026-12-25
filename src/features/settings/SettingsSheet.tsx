@@ -3,7 +3,7 @@ import { soundEngine } from "../../audio/soundEngine";
 import { useArcanaStore } from "../../data/store";
 import { resolveEffectiveWeather } from "../../data/weather";
 import { COPY, pickText } from "../../packs/i18n";
-import { CHARACTERS, ROOMS, BGM_TRACKS } from "../../packs/manosaba";
+import { CHARACTERS, ROOMS, BGM_TRACKS, resolveBgmTrackId } from "../../packs/manosaba";
 import { getCharacterNameColors, resolveHarmonyPalette, splitManosabaName } from "../../packs/themes";
 import type { BgmSelection, DialogueStyle, LangCode, ThemeHarmony, TouchVfxStyle } from "../../packs/types";
 import { TouchVfxCanvas, type TouchMood, type TouchVfxHandle } from "../lobby/TouchVfxCanvas";
@@ -21,15 +21,18 @@ export function SettingsSheet() {
   const lang = useArcanaStore((s) => s.lang);
   const activeSpeakerId = useArcanaStore((s) => s.activeSpeakerId);
   const roomId = useArcanaStore((s) => s.roomId);
+  const randomRoom = useArcanaStore((s) => s.randomRoom);
   const activeSheet = useArcanaStore((s) => s.activeSheet);
   const audioEnabled = useArcanaStore((s) => s.audioEnabled);
   const voiceVolume = useArcanaStore((s) => s.voiceVolume);
   const bgmEnabled = useArcanaStore((s) => s.bgmEnabled);
   const bgmVolume = useArcanaStore((s) => s.bgmVolume);
   const bgmTrack = useArcanaStore((s) => s.bgmTrack);
+  const randomBgmTrackId = useArcanaStore((s) => s.randomBgmTrackId);
   const touchSfx = useArcanaStore((s) => s.touchSfx);
   const idleSpeech = useArcanaStore((s) => s.idleSpeech);
   const seasonFx = useArcanaStore((s) => s.seasonFx);
+  const festiveDecor = useArcanaStore((s) => s.festiveDecor);
   const postureSway = useArcanaStore((s) => s.postureSway);
   const touchVfx = useArcanaStore((s) => s.touchVfx);
   const dialogueStyle = useArcanaStore((s) => s.dialogueStyle);
@@ -49,10 +52,13 @@ export function SettingsSheet() {
   const setTouchSfx = useArcanaStore((s) => s.setTouchSfx);
   const setIdleSpeech = useArcanaStore((s) => s.setIdleSpeech);
   const setSeasonFx = useArcanaStore((s) => s.setSeasonFx);
+  const setFestiveDecor = useArcanaStore((s) => s.setFestiveDecor);
   const setPostureSway = useArcanaStore((s) => s.setPostureSway);
   const setTouchVfx = useArcanaStore((s) => s.setTouchVfx);
   const setDialogueStyle = useArcanaStore((s) => s.setDialogueStyle);
   const setThemeHarmony = useArcanaStore((s) => s.setThemeHarmony);
+  const selectRoom = useArcanaStore((s) => s.selectRoom);
+  const rollRandomRoom = useArcanaStore((s) => s.rollRandomRoom);
   const resetDemoData = useArcanaStore((s) => s.resetDemoData);
   const exportBackupJson = useArcanaStore((s) => s.exportBackupJson);
   const importBackupJson = useArcanaStore((s) => s.importBackupJson);
@@ -74,6 +80,8 @@ export function SettingsSheet() {
   const eff = resolveEffectiveWeather(weatherMode, weatherManual, weatherLive, new Date());
   const palette = resolveHarmonyPalette(themeHarmony, roomId, activeSpeakerId, eff.condition);
   const room = ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
+  const activeBgmTrackId = resolveBgmTrackId(bgmTrack, roomId, randomBgmTrackId);
+  const activeBgmTrack = BGM_TRACKS.find((track) => track.id === activeBgmTrackId) ?? BGM_TRACKS[0];
   const char = CHARACTERS[activeSpeakerId];
   const speakerName = pickText(char.name, lang);
   const speakerShortName = pickText(char.shortName, lang);
@@ -364,6 +372,37 @@ export function SettingsSheet() {
         </div>
 
         <div className="opt-row">
+          <div className="opt-row-flex opt-row-head">
+            <span className="opt-label" id="roomsSecLabel">{t.roomsSec}</span>
+            <button
+              type="button"
+              className={`arcana-btn arcana-btn-compact${randomRoom ? " arcana-btn-gold" : " arcana-btn-ghost"}`}
+              id="randomRoomBtn"
+              aria-pressed={randomRoom}
+              onClick={rollRandomRoom}
+            >
+              {t.randomRoomBtn}
+            </button>
+          </div>
+          <div className="room-gallery" role="group" aria-labelledby="roomsSecLabel">
+            {ROOMS.map((rm) => (
+              <button
+                key={rm.id}
+                type="button"
+                className="room-plate"
+                data-pick-room={rm.id}
+                aria-pressed={roomId === rm.id}
+                onClick={() => selectRoom(rm.id)}
+              >
+                <img className="room-plate-bg" src={rm.bg} width={1440} height={720} alt="" />
+                <span className="room-plate-scrim" aria-hidden="true" />
+                <span className="room-plate-label">{pickText(rm.name, lang)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="opt-row">
           <span className="opt-label" id="touchVfxLabel">{t.settingTouchVfx}</span>
           <div className="weather-chip-grid" role="group" aria-labelledby="touchVfxLabel">
             {VFX_OPTIONS.map((opt) => (
@@ -565,7 +604,10 @@ export function SettingsSheet() {
         </div>
 
         <div className="opt-row">
-          <span className="opt-label" id="bgmTrackLabel">{t.settingBgmTrack}</span>
+          <div className="opt-row-flex">
+            <span className="opt-label" id="bgmTrackLabel">{t.settingBgmTrack}</span>
+            <span className="scroll-meta" id="bgmCurrentTrack">{pickText(activeBgmTrack.name, lang)}</span>
+          </div>
           <div className="weather-chip-grid" role="group" aria-labelledby="bgmTrackLabel">
             <button
               type="button"
@@ -575,6 +617,15 @@ export function SettingsSheet() {
               onClick={() => setBgmTrack("auto")}
             >
               {t.bgmAutoLabel}
+            </button>
+            <button
+              type="button"
+              className="ink-tab"
+              data-bgm-track="random"
+              aria-pressed={bgmTrack === "random"}
+              onClick={() => setBgmTrack("random")}
+            >
+              {t.bgmRandomLabel}
             </button>
             {BGM_TRACKS.map((track) => (
               <button
@@ -607,6 +658,28 @@ export function SettingsSheet() {
               className="mano-toggle-half"
               aria-pressed={!seasonFx}
               onClick={() => setSeasonFx(false)}
+            >
+              OFF
+            </button>
+          </div>
+        </div>
+
+        <div className="opt-row opt-row-flex">
+          <span className="opt-label">{t.settingFestiveDecor}</span>
+          <div className="mano-toggle" role="group" aria-label={t.settingFestiveDecor} id="festiveDecorToggle">
+            <button
+              type="button"
+              className="mano-toggle-half"
+              aria-pressed={festiveDecor}
+              onClick={() => setFestiveDecor(true)}
+            >
+              ON
+            </button>
+            <button
+              type="button"
+              className="mano-toggle-half"
+              aria-pressed={!festiveDecor}
+              onClick={() => setFestiveDecor(false)}
             >
               OFF
             </button>

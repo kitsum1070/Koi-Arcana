@@ -93,9 +93,11 @@ describe("festival calendar", () => {
       greeting: own[0].label,
       note: null,
       step: null,
+      seal: null,
       motif: "spark",
       builtIn: false
     });
+    expect(resolveTodayFestival(own, new Date(2026, 11, 25))?.seal).toEqual({ hk: "聖", ja: "聖" });
     expect(resolveTodayFestival(own, new Date(2026, 4, 3))).toBeNull();
     expect(resolveTodayFestival(own, new Date(2026, 11, 24))?.id).toBe("christmas_eve");
   });

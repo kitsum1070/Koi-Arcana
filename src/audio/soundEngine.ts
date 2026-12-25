@@ -15,6 +15,9 @@ class SoundEngine {
   private bgmAudio: HTMLAudioElement | null = null;
   private bgmUrl: string | null = null;
   private bgmVolumePercent = 35;
+  private bgmShouldPlay = false;
+  private bgmUnlockCleanup: (() => void) | null = null;
+  private bgmOnEnded: (() => void) | null = null;
   private voiceActive = false;
   private sfxPool = new Map<SfxKind, HTMLAudioElement>();
   private lastSfxAt = 0;
@@ -25,33 +28,99 @@ class SoundEngine {
     this.bgmAudio.volume = Math.max(0, Math.min(1, (this.bgmVolumePercent / 100) * 0.55 * duckFactor));
   }
 
-  syncBgm(url: string, shouldPlay: boolean, volumePercent: number): void {
+  private clearBgmUnlock(): void {
+    if (this.bgmUnlockCleanup) {
+      this.bgmUnlockCleanup();
+      this.bgmUnlockCleanup = null;
+    }
+  }
+
+  private armBgmUnlock(): void {
+    if (this.bgmUnlockCleanup || typeof window === "undefined") return;
+    const onGesture = () => {
+      this.tryResumeBgm();
+    };
+    window.addEventListener("click", onGesture);
+    window.addEventListener("keydown", onGesture);
+    this.bgmUnlockCleanup = () => {
+      window.removeEventListener("click", onGesture);
+      window.removeEventListener("keydown", onGesture);
+    };
+  }
+
+  private attemptBgmPlay(audio: HTMLAudioElement): void {
+    let result: unknown;
+    try {
+      result = audio.play();
+    } catch {
+      if (this.bgmShouldPlay && this.bgmAudio === audio && audio.paused) {
+        this.armBgmUnlock();
+      }
+      return;
+    }
+    void Promise.resolve(result)
+      .then(() => {
+        if (this.bgmAudio === audio) {
+          this.clearBgmUnlock();
+        }
+      })
+      .catch(() => {
+        if (this.bgmShouldPlay && this.bgmAudio === audio && audio.paused) {
+          this.armBgmUnlock();
+        }
+      });
+  }
+
+  private tryResumeBgm(): void {
+    if (!this.bgmShouldPlay || !this.bgmAudio || !this.bgmAudio.paused) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    this.attemptBgmPlay(this.bgmAudio);
+  }
+
+  syncBgm(url: string, shouldPlay: boolean, volumePercent: number, onEnded?: () => void): void {
     this.bgmVolumePercent = volumePercent;
+    this.bgmShouldPlay = shouldPlay;
+    this.bgmOnEnded = onEnded ?? null;
     if (!shouldPlay) {
       this.pauseBgm();
       return;
     }
+    if (typeof Audio === "undefined") return;
     if (this.bgmAudio && this.bgmUrl === url) {
+      const current = this.bgmAudio;
+      current.loop = !onEnded;
+      current.onended = onEnded
+        ? () => {
+            if (this.bgmAudio === current) this.bgmOnEnded?.();
+          }
+        : null;
       this.updateBgmGain();
-      if (this.bgmAudio.paused) {
-        void this.bgmAudio.play().catch(() => {});
+      if (current.paused) {
+        this.attemptBgmPlay(current);
       }
       return;
     }
     if (this.bgmAudio) {
+      this.bgmAudio.onended = null;
       this.bgmAudio.pause();
       this.bgmAudio = null;
     }
     const audio = new Audio(url);
-    audio.loop = true;
+    audio.loop = !onEnded;
     audio.preload = "auto";
+    audio.onended = onEnded
+      ? () => {
+          if (this.bgmAudio === audio) this.bgmOnEnded?.();
+        }
+      : null;
     this.bgmAudio = audio;
     this.bgmUrl = url;
     this.updateBgmGain();
-    void audio.play().catch(() => {});
+    this.attemptBgmPlay(audio);
   }
 
   pauseBgm(): void {
+    this.clearBgmUnlock();
     if (this.bgmAudio && !this.bgmAudio.paused) {
       this.bgmAudio.pause();
     }
@@ -59,6 +128,8 @@ class SoundEngine {
 
   playSfx(kind: SfxKind, enabled: boolean, volumePercent: number): void {
     if (!enabled) return;
+    this.tryResumeBgm();
+    if (typeof Audio === "undefined") return;
     const now = Date.now();
     if (now - this.lastSfxAt < 90) return;
     this.lastSfxAt = now;
@@ -76,7 +147,7 @@ class SoundEngine {
     } catch {
       // Ignore reset errors before metadata loads.
     }
-    void audio.play().catch(() => {});
+    void Promise.resolve(audio.play()).catch(() => {});
   }
 
   playVoice(
@@ -88,6 +159,8 @@ class SoundEngine {
   ): void {
     if (!url) return;
     if (!enabled && !force) return;
+    if (enabled) this.tryResumeBgm();
+    if (typeof Audio === "undefined") return;
     this.stopVoice();
     const audio = new Audio(url);
     audio.volume = Math.max(0, Math.min(1, volumePercent / 100));
@@ -109,7 +182,7 @@ class SoundEngine {
     this.activeVoice = audio;
     this.voiceActive = true;
     this.updateBgmGain();
-    void audio.play().catch(() => {
+    void Promise.resolve(audio.play()).catch(() => {
       this.voiceActive = false;
       this.updateBgmGain();
     });

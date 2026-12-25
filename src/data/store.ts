@@ -2,10 +2,11 @@ import { create } from "zustand";
 import { soundEngine } from "../audio/soundEngine";
 import { CANONICAL_DUO_CONVERSATIONS, getConversationsForPair, getPreferredPartner, pairKey } from "../packs/duoDialogues";
 import { COPY } from "../packs/i18n";
-import { CHARACTERS, CHARACTER_ORDER, ROOMS, resolveBgmUrl } from "../packs/manosaba";
+import { BGM_TRACKS, CHARACTERS, CHARACTER_ORDER, ROOMS, resolveBgmTrackId, resolveBgmUrl } from "../packs/manosaba";
 import { STORY_LINES } from "../packs/storyLines";
 import type {
   BgmSelection,
+  BgmTrackId,
   CharacterFraming,
   CharacterId,
   DialogueStyle,
@@ -36,10 +37,11 @@ import type {
   TaskEnergy,
   TaskKind
 } from "./types";
-import { resolveTodayFestival } from "./festivals";
+import { builtInFestivalOn, festivalStampKey, resolveTodayFestival } from "./festivals";
 import { currentMonthKey, normalizeMmDd, resolveEffectiveWeather } from "./weather";
 
 const STORAGE_KEY = "koi_arcana_state_v2";
+const MAX_FESTIVAL_STAMPS = 150;
 const LEGACY_STORAGE_KEY = "koi_arcana_state_v1";
 
 const VALID_LANGS: LangCode[] = ["hk", "ja"];
@@ -82,6 +84,7 @@ const VALID_CTXS: TaskContext[] = ["anywhere", "home"];
 const VALID_DUO_FRONT_MODES: DuoFrontMode[] = ["speaker", "slot0", "slot1"];
 const VALID_BGM_SELECTIONS: BgmSelection[] = [
   "auto",
+  "random",
   "manor_box",
   "sunny_parlour",
   "afternoon_tea",
@@ -197,7 +200,7 @@ export function migratePersistedState(raw: unknown): PersistedArcanaState {
     characterScale,
     characterFraming: p.characterFraming === "height" ? "height" : "full",
     roomId: pickEnum(p.roomId, VALID_ROOMS, defaults.roomId),
-    audioEnabled: false,
+    audioEnabled: typeof p.audioEnabled === "boolean" ? p.audioEnabled : defaults.audioEnabled,
     voiceVolume:
       typeof p.voiceVolume === "number" && Number.isFinite(p.voiceVolume)
         ? Math.max(0, Math.min(100, Math.round(p.voiceVolume)))
@@ -213,6 +216,10 @@ export function migratePersistedState(raw: unknown): PersistedArcanaState {
     touchVfx: pickEnum(p.touchVfx, VALID_VFX, defaults.touchVfx),
     touchSfx: typeof p.touchSfx === "boolean" ? p.touchSfx : true,
     idleSpeech: typeof p.idleSpeech === "boolean" ? p.idleSpeech : true,
+    festiveDecor: typeof p.festiveDecor === "boolean" ? p.festiveDecor : true,
+    festivalStamps: Array.isArray(p.festivalStamps)
+      ? p.festivalStamps.filter((k): k is string => typeof k === "string").slice(-MAX_FESTIVAL_STAMPS)
+      : [],
     dialogueStyle: pickEnum(rawDialogueStyle, VALID_DIALOGUES, defaults.dialogueStyle),
     themeHarmony: pickEnum(p.themeHarmony, VALID_HARMONIES, defaults.themeHarmony),
     weatherMode: pickEnum(p.weatherMode, VALID_WEATHER_MODES, defaults.weatherMode),
@@ -305,6 +312,8 @@ function extractPersisted(s: ArcanaStore): PersistedArcanaState {
     touchVfx: s.touchVfx,
     touchSfx: s.touchSfx,
     idleSpeech: s.idleSpeech,
+    festiveDecor: s.festiveDecor,
+    festivalStamps: s.festivalStamps,
     dialogueStyle: s.dialogueStyle,
     themeHarmony: s.themeHarmony,
     weatherMode: s.weatherMode,
@@ -319,7 +328,7 @@ function extractPersisted(s: ArcanaStore): PersistedArcanaState {
     shelf: s.shelf,
     moments: s.moments,
     customDates: s.customDates,
-    dialogueHistory: s.dialogueHistory.slice(0, 15),
+    dialogueHistory: (s.dialogueHistory ?? []).slice(0, 15),
     activeTimer: s.activeTimer
   };
 }
@@ -349,6 +358,7 @@ export interface ArcanaStore extends PersistedArcanaState {
   bgmEnabled: boolean;
   bgmVolume: number;
   bgmTrack: BgmSelection;
+  randomBgmTrackId: BgmTrackId;
   activeSheet: SheetId;
   seasonTab: SeasonTab;
   rescueOpen: boolean;
@@ -393,6 +403,8 @@ export interface ArcanaStore extends PersistedArcanaState {
   syncBgmPlayback: (hidden?: boolean) => void;
   setSeasonFx: (enabled: boolean) => void;
   setPostureSway: (enabled: boolean) => void;
+  setFestiveDecor: (enabled: boolean) => void;
+  collectFestivalStamp: () => boolean;
   setTouchVfx: (style: TouchVfxStyle) => void;
   setTouchSfx: (enabled: boolean) => void;
   setIdleSpeech: (enabled: boolean) => void;
@@ -577,10 +589,21 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
 
   const syncBgmState = (hidden = false) => {
     const s = get();
+    const onEnded =
+      s.bgmTrack === "random"
+        ? () => {
+            const cur = get();
+            if (cur.bgmTrack !== "random") return;
+            const nextTrack = pickRandomItem(BGM_TRACKS, (t) => t.id === cur.randomBgmTrackId).id;
+            set({ randomBgmTrackId: nextTrack });
+            syncBgmState(typeof document !== "undefined" ? document.hidden : false);
+          }
+        : undefined;
     soundEngine.syncBgm(
-      resolveBgmUrl(s.bgmTrack, s.roomId),
+      resolveBgmUrl(s.bgmTrack, s.roomId, s.randomBgmTrackId),
       !hidden && s.audioEnabled && s.bgmEnabled,
-      s.bgmVolume
+      s.bgmVolume,
+      onEnded
     );
   };
 
@@ -691,6 +714,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     bgmEnabled: initial.bgmEnabled ?? true,
     bgmVolume: initial.bgmVolume ?? 35,
     bgmTrack: initial.bgmTrack ?? "auto",
+    randomBgmTrackId: pickRandomItem(BGM_TRACKS).id,
     activeSheet: null,
     seasonTab: "dates",
     rescueOpen: false,
@@ -1048,6 +1072,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     },
 
     setVoiceVolume: (vol) => {
+      if (!Number.isFinite(vol)) return;
       const clamped = Math.max(0, Math.min(100, Math.round(vol)));
       persist({ voiceVolume: clamped });
     },
@@ -1069,6 +1094,15 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
 
     setBgmTrack: (bgmTrack) => {
       const s = get();
+      if (bgmTrack === "random") {
+        const currentTrackId = resolveBgmTrackId(s.bgmTrack, s.roomId, s.randomBgmTrackId);
+        const nextTrack = pickRandomItem(BGM_TRACKS, (t) => t.id === currentTrackId).id;
+        soundEngine.playSfx("page", s.audioEnabled, s.voiceVolume);
+        set({ randomBgmTrackId: nextTrack });
+        persist({ bgmTrack: "random" });
+        syncBgmState(typeof document !== "undefined" ? document.hidden : false);
+        return;
+      }
       if (s.bgmTrack === bgmTrack) return;
       soundEngine.playSfx("page", s.audioEnabled, s.voiceVolume);
       persist({ bgmTrack });
@@ -1091,6 +1125,25 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       if (s.postureSway === enabled) return;
       soundEngine.playSfx("notice", s.audioEnabled, s.voiceVolume);
       persist({ postureSway: enabled });
+    },
+
+    setFestiveDecor: (enabled) => {
+      const s = get();
+      if (s.festiveDecor === enabled) return;
+      soundEngine.playSfx("notice", s.audioEnabled, s.voiceVolume);
+      persist({ festiveDecor: enabled });
+    },
+
+    collectFestivalStamp: () => {
+      const s = get();
+      const now = new Date();
+      const festival = builtInFestivalOn(now);
+      if (!festival) return false;
+      const key = festivalStampKey(festival.id, now);
+      if (s.festivalStamps.includes(key)) return false;
+      soundEngine.playSfx("decision", s.audioEnabled, s.voiceVolume);
+      persist({ festivalStamps: [...s.festivalStamps, key].slice(-MAX_FESTIVAL_STAMPS) });
+      return true;
     },
 
     setTouchVfx: (touchVfx) => {
@@ -1807,15 +1860,30 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         const firstLine = duoTurn0
           ? turnToVoiceLine(duoTurn0)
           : (ch.lines[migrated.lineIdx % ch.lines.length] ?? ch.lines[0]);
+        const importedHistory: DialogueLogEntry[] =
+          migrated.dialogueHistory && migrated.dialogueHistory.length > 0
+            ? migrated.dialogueHistory
+            : [
+                {
+                  id: `dl_import_${Date.now()}`,
+                  charId: speakerId,
+                  speaker: CHARACTERS[speakerId].name,
+                  text: firstLine.text,
+                  audio: firstLine.audio,
+                  posture: firstLine.posture,
+                  time: formatNowTime(migrated.lang)
+                }
+              ];
         if (postureTimer) clearTimeout(postureTimer);
         if (secondaryPostureTimer) clearTimeout(secondaryPostureTimer);
         stopDuoPlayback();
+        soundEngine.stopVoice();
         persist(
           {
             ...migrated,
             activeChars: migratedActive,
             charId: migratedActive[0],
-            audioEnabled: s.audioEnabled
+            dialogueHistory: importedHistory
           },
           true
         );

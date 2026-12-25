@@ -1,8 +1,9 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useArcanaStore } from "../../data/store";
 import type { DurationMinutes, GoalCategory, TaskContext, TaskKind } from "../../data/types";
 import { COPY, pickText } from "../../packs/i18n";
 import { CHARACTERS } from "../../packs/manosaba";
+import { SheetSubpage } from "../sheet/SheetSubpage";
 
 type GoalFilter = "all" | "longterm" | "daily" | "repeat";
 const TARGET_PRESETS = [4, 6, 8, 10, 12, 16, 20, 30];
@@ -49,11 +50,36 @@ export function GoalsSheet() {
   const [taskDraftCtx, setTaskDraftCtx] = useState<TaskContext>("anywhere");
   const [taskDraftKind, setTaskDraftKind] = useState<TaskKind>("oneoff");
   const [taskEditErr, setTaskEditErr] = useState("");
+  const [heldDone, setHeldDone] = useState<string[]>([]);
 
   const t = COPY[lang];
   const char = CHARACTERS[charId];
   const isOpen = activeSheet === "goals";
   const totalWins = goals.reduce((acc, g) => acc + g.winsThisMonth, 0);
+
+  const closeSubpage = () => {
+    setShowNewGoal(false);
+    setEditingGoalId(null);
+    setEditingTaskId(null);
+    setNewGoalErr("");
+    setGoalEditErr("");
+    setTaskEditErr("");
+  };
+
+  useEffect(() => {
+    if (isOpen) return;
+    setHeldDone([]);
+    setShowNewGoal(false);
+    setEditingGoalId(null);
+    setEditingTaskId(null);
+  }, [isOpen]);
+
+  const subpageOpen = showNewGoal || editingGoalId !== null || editingTaskId !== null;
+  const subpageHeading = showNewGoal
+    ? t.newGoalHeading
+    : editingGoalId !== null
+      ? t.editGoalHeading
+      : t.editStepHeading;
 
   const filteredGoals = goals.filter((g) => {
     if (tab === "all") return true;
@@ -165,7 +191,7 @@ export function GoalsSheet() {
       inert={!isOpen}
     >
       <img className="sheet-top-ink" src="/assets/ui/top_frame.webp" width={960} height={160} alt="" aria-hidden="true" />
-      <div className="sheet-bar">
+      <div className="sheet-bar" inert={subpageOpen}>
         <div className="sheet-title-ornate">
           <h2 className="sheet-title" id="goalsHeading">{t.goalsHeading}</h2>
         </div>
@@ -177,9 +203,9 @@ export function GoalsSheet() {
         />
       </div>
 
-      <div className="sheet-body constellation-body">
+      <div className="sheet-body constellation-body" inert={subpageOpen}>
         <div className="goals-toolbar">
-          <div className="book-tabs" style={{ gridTemplateColumns: "repeat(4, 1fr)", flex: 1, marginBottom: 0 }}>
+          <div className="book-tabs" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", flex: 1, marginBottom: 0 }}>
             {(["all", "longterm", "daily", "repeat"] as GoalFilter[]).map((key) => {
               const label =
                 key === "all"
@@ -206,59 +232,11 @@ export function GoalsSheet() {
           <button
             type="button"
             className="arcana-btn arcana-btn-gold goals-new-btn"
-            onClick={() => setShowNewGoal((v) => !v)}
+            onClick={() => setShowNewGoal(true)}
           >
             {t.newGoal}
           </button>
         </div>
-
-        {showNewGoal && (
-          <>
-            <form onSubmit={handleNewGoalSubmit} noValidate style={{ marginBottom: 18 }}>
-              <label className="cap-label" htmlFor="newGoalInput">{t.newGoalNameLabel}</label>
-              <input
-                type="text"
-                id="newGoalInput"
-                className="ink-input"
-                value={newGoalTitle}
-                onChange={(e) => setNewGoalTitle(e.target.value)}
-                placeholder={t.newGoalPlaceholder}
-                autoComplete="off"
-              />
-              <div className="cap-group" style={{ marginTop: 10 }}>
-                <span className="cap-label">{t.newGoalCatLabel}</span>
-                <div className="weather-chip-grid">
-                  <button
-                    type="button"
-                    className="ink-tab"
-                    aria-pressed={newGoalCat === "longterm"}
-                    onClick={() => setNewGoalCat("longterm")}
-                  >
-                    {t.goalsLongterm}
-                  </button>
-                  <button
-                    type="button"
-                    className="ink-tab"
-                    aria-pressed={newGoalCat === "daily"}
-                    onClick={() => setNewGoalCat("daily")}
-                  >
-                    {t.goalsDaily}
-                  </button>
-                </div>
-              </div>
-              <p className="field-error" role="alert">{newGoalErr}</p>
-              <div className="rescue-scroll-actions" style={{ marginTop: 8 }}>
-                <button type="button" className="arcana-btn arcana-btn-ghost" onClick={() => { setShowNewGoal(false); setNewGoalErr(""); }}>
-                  {t.cancelBtn}
-                </button>
-                <button type="submit" className="arcana-btn arcana-btn-primary">
-                  {t.saveGoalBtn}
-                </button>
-              </div>
-            </form>
-            <div className="ornate-divider" aria-hidden="true" />
-          </>
-        )}
 
         {filteredGoals.length === 0 ? (
           <div className="empty-folio">
@@ -268,8 +246,12 @@ export function GoalsSheet() {
         ) : (
           filteredGoals.map((g, idx) => {
             const allGoalSteps = tasks.filter(
-              (st) => st.goalId === g.id && !st.done && (tab !== "repeat" || st.kind === "repeat")
+              (st) =>
+                st.goalId === g.id &&
+                (!st.done || heldDone.includes(st.id)) &&
+                (tab !== "repeat" || st.kind === "repeat")
             );
+            const openSteps = allGoalSteps.filter((st) => !st.done);
             const target = g.monthlyTarget ?? 8;
             const pct = Math.min(100, Math.round((g.winsThisMonth / target) * 100));
             const ringR = 22;
@@ -277,7 +259,6 @@ export function GoalsSheet() {
             const dashOff = circ - (circ * pct) / 100;
             const chNo = String(idx + 1).padStart(2, "0");
             const goalTitleText = pickText(g.title, lang);
-            const isEditingGoal = editingGoalId === g.id;
 
             return (
               <div key={g.id}>
@@ -288,7 +269,7 @@ export function GoalsSheet() {
                       <div style={{ minWidth: 0 }}>
                         <h3 className="star-chapter-title">{goalTitleText}</h3>
                         <span className="star-chapter-sub">
-                          {t.winsThisMonth(g.winsThisMonth)} / {target} · {t.stepCount(allGoalSteps.length)}
+                          {t.winsThisMonth(g.winsThisMonth)} / {target} · {t.stepCount(openSteps.length)}
                         </span>
                       </div>
                     </div>
@@ -317,7 +298,6 @@ export function GoalsSheet() {
                         className="star-mini-edit"
                         data-edit-goal={g.id}
                         aria-label={`${t.editBtn} ${goalTitleText}`}
-                        aria-expanded={isEditingGoal}
                         onClick={() =>
                           handleOpenGoalEdit(g.id, goalTitleText, g.category ?? "longterm", target)
                         }
@@ -335,242 +315,74 @@ export function GoalsSheet() {
                     </div>
                   </div>
 
-                  {isEditingGoal && (
-                    <form
-                      className="star-edit-form"
-                      onSubmit={(e) => handleSaveGoalEdit(e, g.id)}
-                      noValidate
-                    >
-                      <label className="cap-label" htmlFor={`editGoalTitle_${g.id}`}>
-                        {t.newGoalNameLabel}
-                      </label>
-                      <input
-                        type="text"
-                        id={`editGoalTitle_${g.id}`}
-                        className="ink-input"
-                        value={goalDraftTitle}
-                        onChange={(e) => setGoalDraftTitle(e.target.value)}
-                        autoComplete="off"
-                      />
-                      <div className="star-edit-grid">
-                        <div>
-                          <span className="cap-label">{t.newGoalCatLabel}</span>
-                          <div className="weather-chip-grid" style={{ marginTop: 4 }}>
-                            <button
-                              type="button"
-                              className="ink-tab"
-                              data-edit-goal-cat="longterm"
-                              aria-pressed={goalDraftCat === "longterm"}
-                              onClick={() => setGoalDraftCat("longterm")}
-                            >
-                              {t.goalsLongterm}
-                            </button>
-                            <button
-                              type="button"
-                              className="ink-tab"
-                              data-edit-goal-cat="daily"
-                              aria-pressed={goalDraftCat === "daily"}
-                              onClick={() => setGoalDraftCat("daily")}
-                            >
-                              {t.goalsDaily}
-                            </button>
-                          </div>
-                        </div>
-                        <div>
-                          <label className="cap-label" htmlFor={`editGoalTarget_${g.id}`}>
-                            {t.monthlyTargetLabel}
-                          </label>
-                          <select
-                            id={`editGoalTarget_${g.id}`}
-                            className="star-dur-select"
-                            value={goalDraftTarget}
-                            onChange={(e) => setGoalDraftTarget(Number(e.target.value))}
-                          >
-                            {targetOptions.map((n) => (
-                              <option key={n} value={n}>
-                                {n}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                      <p className="field-error" role="alert">{goalEditErr}</p>
-                      <div className="star-edit-actions">
-                        <button
-                          type="button"
-                          className="arcana-btn arcana-btn-ghost arcana-btn-compact"
-                          onClick={() => {
-                            setEditingGoalId(null);
-                            setGoalEditErr("");
-                          }}
-                        >
-                          {t.cancelBtn}
-                        </button>
-                        <button
-                          type="submit"
-                          className="arcana-btn arcana-btn-primary arcana-btn-compact"
-                        >
-                          {t.saveChangesBtn}
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
                   {allGoalSteps.length === 0 ? (
                     <div className="empty-folio" style={{ padding: "10px 4px" }}>
                       <p className="empty-body" style={{ margin: 0 }}>{t.noStepsHint}</p>
                     </div>
                   ) : (
                     <ol className="star-track">
-                      {allGoalSteps.map((st, sIdx) => {
-                        const isNext = sIdx === 0;
+                      {allGoalSteps.map((st) => {
+                        const isNext = st.id === openSteps[0]?.id;
                         const stepTitleText = pickText(st.title, lang);
-                        const isEditingTask = editingTaskId === st.id;
                         return (
-                          <li key={st.id} className={`star-node${isNext ? " is-active" : ""}`}>
+                          <li
+                            key={st.id}
+                            className={`star-node${isNext ? " is-active" : ""}${st.done ? " is-done" : ""}`}
+                          >
                             <span className="star-node-glyph" aria-hidden="true">
                               {isNext ? "✦" : "✧"}
                             </span>
                             <div className="star-node-copy">
-                              {!isEditingTask ? (
-                                <>
-                                  <span className="star-node-title">{stepTitleText}</span>
-                                  <span className="star-node-meta">
-                                    {st.dur}m · {st.ctx === "home" ? t.ctxHome : t.ctxAnywhere}
-                                    {st.kind === "repeat" ? ` · ${t.goalsRepeat}` : ""}
-                                  </span>
-                                  <div className="star-node-actions">
-                                    {isNext && (
-                                      <button
-                                        type="button"
-                                        className="star-action-btn is-gold"
-                                        onClick={() => startFocusTimer(st.id)}
-                                      >
-                                        {t.stepRun}
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      className="star-action-btn"
-                                      onClick={() => completeTask(st.id)}
-                                    >
-                                      {t.done}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="star-mini-edit"
-                                      data-edit-task={st.id}
-                                      aria-label={`${t.editBtn} ${stepTitleText}`}
-                                      aria-expanded={false}
-                                      onClick={() =>
-                                        handleOpenTaskEdit(st.id, stepTitleText, st.dur, st.ctx, st.kind)
-                                      }
-                                    >
-                                      ✎
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="star-mini-del"
-                                      aria-label={`${t.deleteBtn} ${stepTitleText}`}
-                                      onClick={() => removeTask(st.id)}
-                                    >
-                                      ×
-                                    </button>
-                                  </div>
-                                </>
-                              ) : (
-                                <form
-                                  className="star-edit-form"
-                                  style={{ margin: 0 }}
-                                  onSubmit={(e) => handleSaveTaskEdit(e, st.id)}
-                                  noValidate
+                              <span className="star-node-title">
+                                {stepTitleText}
+                                {st.done && <span className="sr-only">（{t.done}）</span>}
+                              </span>
+                              <span className="star-node-meta">
+                                {st.dur}m · {st.ctx === "home" ? t.ctxHome : t.ctxAnywhere}
+                                {st.kind === "repeat" ? ` · ${t.goalsRepeat}` : ""}
+                              </span>
+                              <div className="star-node-actions">
+                                <button
+                                  type="button"
+                                  className={`star-action-btn${isNext ? " is-gold" : ""}`}
+                                  disabled={st.done}
+                                  onClick={() => startFocusTimer(st.id)}
                                 >
-                                  <label className="sr-only" htmlFor={`editTaskTitle_${st.id}`}>
-                                    {t.addStepPlaceholder}
-                                  </label>
-                                  <input
-                                    type="text"
-                                    id={`editTaskTitle_${st.id}`}
-                                    className="ink-input"
-                                    value={taskDraftTitle}
-                                    onChange={(e) => setTaskDraftTitle(e.target.value)}
-                                    autoComplete="off"
-                                  />
-                                  <div className="weather-chip-grid">
-                                    {STEP_DURS.map((d) => (
-                                      <button
-                                        key={d}
-                                        type="button"
-                                        className="ink-tab"
-                                        data-edit-task-dur={d}
-                                        aria-pressed={taskDraftDur === d}
-                                        onClick={() => setTaskDraftDur(d)}
-                                      >
-                                        {d}m
-                                      </button>
-                                    ))}
-                                  </div>
-                                  <div className="weather-chip-grid">
-                                    <button
-                                      type="button"
-                                      className="ink-tab"
-                                      data-edit-task-ctx="anywhere"
-                                      aria-pressed={taskDraftCtx === "anywhere"}
-                                      onClick={() => setTaskDraftCtx("anywhere")}
-                                    >
-                                      {t.ctxAnywhere}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="ink-tab"
-                                      data-edit-task-ctx="home"
-                                      aria-pressed={taskDraftCtx === "home"}
-                                      onClick={() => setTaskDraftCtx("home")}
-                                    >
-                                      {t.ctxHome}
-                                    </button>
-                                  </div>
-                                  <div className="weather-chip-grid">
-                                    <button
-                                      type="button"
-                                      className="ink-tab"
-                                      data-edit-task-kind="oneoff"
-                                      aria-pressed={taskDraftKind === "oneoff"}
-                                      onClick={() => setTaskDraftKind("oneoff")}
-                                    >
-                                      {t.kindOneoff}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="ink-tab"
-                                      data-edit-task-kind="repeat"
-                                      aria-pressed={taskDraftKind === "repeat"}
-                                      onClick={() => setTaskDraftKind("repeat")}
-                                    >
-                                      {t.kindRepeat}
-                                    </button>
-                                  </div>
-                                  <p className="field-error" role="alert">{taskEditErr}</p>
-                                  <div className="star-edit-actions">
-                                    <button
-                                      type="button"
-                                      className="arcana-btn arcana-btn-ghost arcana-btn-compact"
-                                      onClick={() => {
-                                        setEditingTaskId(null);
-                                        setTaskEditErr("");
-                                      }}
-                                    >
-                                      {t.cancelBtn}
-                                    </button>
-                                    <button
-                                      type="submit"
-                                      className="arcana-btn arcana-btn-primary arcana-btn-compact"
-                                    >
-                                      {t.saveChangesBtn}
-                                    </button>
-                                  </div>
-                                </form>
-                              )}
+                                  {t.stepRun}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="star-action-btn"
+                                  disabled={st.done}
+                                  onClick={() => {
+                                    setHeldDone((prev) => [...prev, st.id]);
+                                    completeTask(st.id);
+                                  }}
+                                >
+                                  {t.done}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="star-mini-edit"
+                                  data-edit-task={st.id}
+                                  aria-label={`${t.editBtn} ${stepTitleText}`}
+                                  disabled={st.done}
+                                  onClick={() =>
+                                    handleOpenTaskEdit(st.id, stepTitleText, st.dur, st.ctx, st.kind)
+                                  }
+                                >
+                                  ✎
+                                </button>
+                                <button
+                                  type="button"
+                                  className="star-mini-del"
+                                  aria-label={`${t.deleteBtn} ${stepTitleText}`}
+                                  disabled={st.done}
+                                  onClick={() => removeTask(st.id)}
+                                >
+                                  ×
+                                </button>
+                              </div>
                             </div>
                           </li>
                         );
@@ -636,6 +448,205 @@ export function GoalsSheet() {
           <span>{moments.length}</span>
         </button>
       </div>
+
+      <SheetSubpage
+        open={subpageOpen}
+        headingId="goalsSubpageHeading"
+        heading={subpageHeading}
+        closeLabel={t.cancelBtn}
+        onClose={closeSubpage}
+      >
+        {showNewGoal ? (
+          <form onSubmit={handleNewGoalSubmit} noValidate>
+            <label className="cap-label" htmlFor="newGoalInput">{t.newGoalNameLabel}</label>
+            <input
+              type="text"
+              id="newGoalInput"
+              className="ink-input"
+              value={newGoalTitle}
+              onChange={(e) => setNewGoalTitle(e.target.value)}
+              placeholder={t.newGoalPlaceholder}
+              autoComplete="off"
+            />
+            <div className="cap-group" style={{ marginTop: 10 }}>
+              <span className="cap-label">{t.newGoalCatLabel}</span>
+              <div className="weather-chip-grid">
+                <button
+                  type="button"
+                  className="ink-tab"
+                  aria-pressed={newGoalCat === "longterm"}
+                  onClick={() => setNewGoalCat("longterm")}
+                >
+                  {t.goalsLongterm}
+                </button>
+                <button
+                  type="button"
+                  className="ink-tab"
+                  aria-pressed={newGoalCat === "daily"}
+                  onClick={() => setNewGoalCat("daily")}
+                >
+                  {t.goalsDaily}
+                </button>
+              </div>
+            </div>
+            <p className="field-error" role="alert">{newGoalErr}</p>
+            <div className="rescue-scroll-actions" style={{ marginTop: 8 }}>
+              <button type="button" className="arcana-btn arcana-btn-ghost" onClick={closeSubpage}>
+                {t.cancelBtn}
+              </button>
+              <button type="submit" className="arcana-btn arcana-btn-primary">
+                {t.saveGoalBtn}
+              </button>
+            </div>
+          </form>
+        ) : editingGoalId !== null ? (
+          <form
+            className="star-edit-form"
+            style={{ margin: 0 }}
+            onSubmit={(e) => handleSaveGoalEdit(e, editingGoalId)}
+            noValidate
+          >
+            <label className="cap-label" htmlFor="editGoalTitle">{t.newGoalNameLabel}</label>
+            <input
+              type="text"
+              id="editGoalTitle"
+              className="ink-input"
+              value={goalDraftTitle}
+              onChange={(e) => setGoalDraftTitle(e.target.value)}
+              autoComplete="off"
+            />
+            <div className="star-edit-grid">
+              <div>
+                <span className="cap-label">{t.newGoalCatLabel}</span>
+                <div className="weather-chip-grid" style={{ marginTop: 4 }}>
+                  <button
+                    type="button"
+                    className="ink-tab"
+                    data-edit-goal-cat="longterm"
+                    aria-pressed={goalDraftCat === "longterm"}
+                    onClick={() => setGoalDraftCat("longterm")}
+                  >
+                    {t.goalsLongterm}
+                  </button>
+                  <button
+                    type="button"
+                    className="ink-tab"
+                    data-edit-goal-cat="daily"
+                    aria-pressed={goalDraftCat === "daily"}
+                    onClick={() => setGoalDraftCat("daily")}
+                  >
+                    {t.goalsDaily}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="cap-label" htmlFor="editGoalTarget">{t.monthlyTargetLabel}</label>
+                <select
+                  id="editGoalTarget"
+                  className="star-dur-select"
+                  value={goalDraftTarget}
+                  onChange={(e) => setGoalDraftTarget(Number(e.target.value))}
+                >
+                  {targetOptions.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <p className="field-error" role="alert">{goalEditErr}</p>
+            <div className="star-edit-actions">
+              <button type="button" className="arcana-btn arcana-btn-ghost arcana-btn-compact" onClick={closeSubpage}>
+                {t.cancelBtn}
+              </button>
+              <button type="submit" className="arcana-btn arcana-btn-primary arcana-btn-compact">
+                {t.saveChangesBtn}
+              </button>
+            </div>
+          </form>
+        ) : editingTaskId !== null ? (
+          <form
+            className="star-edit-form"
+            style={{ margin: 0 }}
+            onSubmit={(e) => handleSaveTaskEdit(e, editingTaskId)}
+            noValidate
+          >
+            <label className="cap-label" htmlFor="editTaskTitle">{t.addStepPlaceholder}</label>
+            <input
+              type="text"
+              id="editTaskTitle"
+              className="ink-input"
+              value={taskDraftTitle}
+              onChange={(e) => setTaskDraftTitle(e.target.value)}
+              autoComplete="off"
+            />
+            <div className="weather-chip-grid">
+              {STEP_DURS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className="ink-tab"
+                  data-edit-task-dur={d}
+                  aria-pressed={taskDraftDur === d}
+                  onClick={() => setTaskDraftDur(d)}
+                >
+                  {d}m
+                </button>
+              ))}
+            </div>
+            <div className="weather-chip-grid">
+              <button
+                type="button"
+                className="ink-tab"
+                data-edit-task-ctx="anywhere"
+                aria-pressed={taskDraftCtx === "anywhere"}
+                onClick={() => setTaskDraftCtx("anywhere")}
+              >
+                {t.ctxAnywhere}
+              </button>
+              <button
+                type="button"
+                className="ink-tab"
+                data-edit-task-ctx="home"
+                aria-pressed={taskDraftCtx === "home"}
+                onClick={() => setTaskDraftCtx("home")}
+              >
+                {t.ctxHome}
+              </button>
+            </div>
+            <div className="weather-chip-grid">
+              <button
+                type="button"
+                className="ink-tab"
+                data-edit-task-kind="oneoff"
+                aria-pressed={taskDraftKind === "oneoff"}
+                onClick={() => setTaskDraftKind("oneoff")}
+              >
+                {t.kindOneoff}
+              </button>
+              <button
+                type="button"
+                className="ink-tab"
+                data-edit-task-kind="repeat"
+                aria-pressed={taskDraftKind === "repeat"}
+                onClick={() => setTaskDraftKind("repeat")}
+              >
+                {t.kindRepeat}
+              </button>
+            </div>
+            <p className="field-error" role="alert">{taskEditErr}</p>
+            <div className="star-edit-actions">
+              <button type="button" className="arcana-btn arcana-btn-ghost arcana-btn-compact" onClick={closeSubpage}>
+                {t.cancelBtn}
+              </button>
+              <button type="submit" className="arcana-btn arcana-btn-primary arcana-btn-compact">
+                {t.saveChangesBtn}
+              </button>
+            </div>
+          </form>
+        ) : null}
+      </SheetSubpage>
     </section>
   );
 }

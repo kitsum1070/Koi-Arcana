@@ -119,7 +119,7 @@ export type BgmTrackId =
   | "starlit_guitar"
   | "moonlit_harp";
 
-export type BgmSelection = "auto" | BgmTrackId;
+export type BgmSelection = "auto" | "random" | BgmTrackId;
 
 export interface BgmTrackPack {
   id: BgmTrackId;

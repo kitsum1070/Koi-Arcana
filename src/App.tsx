@@ -93,6 +93,7 @@ export function App() {
 
   useEffect(() => {
     const onVisibility = () => syncBgmPlayback(document.hidden);
+    onVisibility();
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [syncBgmPlayback]);

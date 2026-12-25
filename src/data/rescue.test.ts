@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { soundEngine } from "../audio/soundEngine";
 import { CANONICAL_DUO_CONVERSATIONS, getConversationsForPair } from "../packs/duoDialogues";
-import { BGM_TRACKS, CHARACTERS, CHARACTER_ORDER, ROOMS, resolveBgmUrl, resolveRoomBgm } from "../packs/manosaba";
+import { BGM_TRACKS, CHARACTERS, CHARACTER_ORDER, ROOMS, resolveBgmTrackId, resolveBgmUrl, resolveRoomBgm } from "../packs/manosaba";
 import { CHARACTER_STATURE } from "../packs/stature";
 import { CHARACTER_NAME_COLORS, resolveHarmonyPalette, splitManosabaName } from "../packs/themes";
 import { createDefaultPersistedState } from "./defaults";
@@ -65,7 +66,7 @@ describe("web share target, URL validation, and v1 migration", () => {
     expect(isValidHttpUrl("javascript:alert(1)")).toBe(false);
   });
 
-  it("migrates v1 persisted snapshots safely with muted audio and sway disabled", () => {
+  it("migrates v1 persisted snapshots safely while preserving audio preference and defaulting sway off", () => {
     const legacy = {
       version: 1,
       lang: "ja",
@@ -81,7 +82,7 @@ describe("web share target, URL validation, and v1 migration", () => {
     expect(migrated.lang).toBe("ja");
     expect(migrated.charId).toBe("ema");
     expect(migrated.postureSway).toBe(false);
-    expect(migrated.audioEnabled).toBe(false);
+    expect(migrated.audioEnabled).toBe(true);
     expect(migrated.dialogueStyle).toBe("grimoire");
     expect(migrated.touchVfx).toBe("petals");
     expect(migrated.customDates.length).toBeGreaterThan(0);
@@ -91,13 +92,15 @@ describe("web share target, URL validation, and v1 migration", () => {
       charId: "unknown_char",
       roomId: "bad_room",
       touchVfx: "laser_beams",
-      voiceVolume: 999
+      voiceVolume: 999,
+      audioEnabled: "yes" as unknown
     });
     expect(corrupt.lang).toBe("hk");
     expect(corrupt.charId).toBe("hiro");
     expect(corrupt.roomId).toBe("sakura_library");
     expect(corrupt.touchVfx).toBe("petals");
     expect(corrupt.voiceVolume).toBe(100);
+    expect(corrupt.audioEnabled).toBe(false);
 
     const legacyBalloon = migratePersistedState({ dialogueStyle: "balloon" });
     const legacyDossier = migratePersistedState({ dialogueStyle: "dossier" });
@@ -402,11 +405,14 @@ describe("Manosaba v2 character and room pack integrity", () => {
       expect(resolveBgmUrl("auto", room.id)).toBe(`/assets/audio/bgm/${id}.ogg`);
     }
     expect(resolveBgmUrl("quiet_piano", "sakura_library")).toBe("/assets/audio/bgm/quiet_piano.ogg");
+    expect(resolveBgmTrackId("random", "sakura_library", "moonlit_harp")).toBe("moonlit_harp");
+    expect(resolveBgmUrl("random", "sakura_library", "moonlit_harp")).toBe("/assets/audio/bgm/moonlit_harp.ogg");
 
     const migrated = migratePersistedState({ bgmEnabled: false, bgmVolume: 180, bgmTrack: "moonlit_harp" });
     expect(migrated.bgmEnabled).toBe(false);
     expect(migrated.bgmVolume).toBe(100);
     expect(migrated.bgmTrack).toBe("moonlit_harp");
+    expect(migratePersistedState({ bgmTrack: "random" }).bgmTrack).toBe("random");
 
     const invalid = migratePersistedState({ bgmVolume: -12, bgmTrack: "invalid" as unknown });
     expect(invalid.bgmVolume).toBe(0);
@@ -420,6 +426,18 @@ describe("Manosaba v2 character and room pack integrity", () => {
     expect(useArcanaStore.getState().bgmVolume).toBe(48);
     expect(useArcanaStore.getState().bgmTrack).toBe("starlit_guitar");
     expect(useArcanaStore.getState().bgmEnabled).toBe(false);
+
+    store.setBgmTrack("random");
+    const firstRandom = useArcanaStore.getState().randomBgmTrackId;
+    expect(useArcanaStore.getState().bgmTrack).toBe("random");
+    expect(BGM_TRACKS.some((t) => t.id === firstRandom)).toBe(true);
+    expect(firstRandom).not.toBe("starlit_guitar");
+
+    store.setBgmTrack("random");
+    const secondRandom = useArcanaStore.getState().randomBgmTrackId;
+    expect(BGM_TRACKS.some((t) => t.id === secondRandom)).toBe(true);
+    expect(secondRandom).not.toBe(firstRandom);
+
     store.resetDemoData();
   });
 
@@ -442,5 +460,252 @@ describe("Manosaba v2 character and room pack integrity", () => {
     expect(CHARACTER_NAME_COLORS.hanna.onDark).toBe("#88d48c");
     expect(CHARACTER_NAME_COLORS.coco.onDark).toBe("#f59c5b");
     expect(CHARACTER_NAME_COLORS.hiro.onDark).not.toBe(CHARACTER_NAME_COLORS.leia.onDark);
+  });
+
+  it("persists all configurable settings across migration, store writes, and backup imports", () => {
+    const fullConfig = {
+      ...createDefaultPersistedState(),
+      lang: "ja" as const,
+      charId: "ema" as const,
+      activeChars: ["ema", "hiro"] as ["ema", "hiro"],
+      duoFrontMode: "slot1" as const,
+      randomCharacter: true,
+      randomRoom: true,
+      characterScale: 115,
+      characterFraming: "height" as const,
+      roomId: "atelier_studio" as const,
+      audioEnabled: true,
+      voiceVolume: 64,
+      bgmEnabled: false,
+      bgmVolume: 22,
+      bgmTrack: "quiet_piano" as const,
+      seasonFx: false,
+      postureSway: true,
+      touchVfx: "arcane_seal" as const,
+      touchSfx: false,
+      idleSpeech: false,
+      festiveDecor: false,
+      dialogueStyle: "parchment" as const,
+      themeHarmony: "festival_gold" as const,
+      weatherMode: "live" as const,
+      weatherManual: "rain" as const,
+      weatherLive: {
+        city: "Tokyo",
+        tempC: 18,
+        condition: "cloudy" as const,
+        fetchedAt: Date.now()
+      },
+      filterDur: 30 as const,
+      filterCtx: "home" as const
+    };
+
+    const migrated = migratePersistedState(fullConfig);
+    expect(migrated.lang).toBe("ja");
+    expect(migrated.charId).toBe("ema");
+    expect(migrated.activeChars).toEqual(["ema", "hiro"]);
+    expect(migrated.duoFrontMode).toBe("slot1");
+    expect(migrated.randomCharacter).toBe(true);
+    expect(migrated.randomRoom).toBe(true);
+    expect(migrated.characterScale).toBe(115);
+    expect(migrated.characterFraming).toBe("height");
+    expect(migrated.roomId).toBe("atelier_studio");
+    expect(migrated.audioEnabled).toBe(true);
+    expect(migrated.voiceVolume).toBe(64);
+    expect(migrated.bgmEnabled).toBe(false);
+    expect(migrated.bgmVolume).toBe(22);
+    expect(migrated.bgmTrack).toBe("quiet_piano");
+    expect(migrated.seasonFx).toBe(false);
+    expect(migrated.postureSway).toBe(true);
+    expect(migrated.touchVfx).toBe("arcane_seal");
+    expect(migrated.touchSfx).toBe(false);
+    expect(migrated.idleSpeech).toBe(false);
+    expect(migrated.festiveDecor).toBe(false);
+    expect(migrated.dialogueStyle).toBe("parchment");
+    expect(migrated.themeHarmony).toBe("festival_gold");
+    expect(migrated.weatherMode).toBe("live");
+    expect(migrated.weatherManual).toBe("rain");
+    expect(migrated.weatherLive).toEqual(fullConfig.weatherLive);
+    expect(migrated.filterDur).toBe(30);
+    expect(migrated.filterCtx).toBe("home");
+
+    const storageMap = new Map<string, string>();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    const prevDocument = (globalThis as { document?: unknown }).document;
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      writable: true,
+      value: {
+        localStorage: {
+          getItem: (k: string) => storageMap.get(k) ?? null,
+          setItem: (k: string, v: string) => {
+            storageMap.set(k, v);
+          },
+          removeItem: (k: string) => {
+            storageMap.delete(k);
+          }
+        }
+      }
+    });
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      writable: true,
+      value: { hidden: false }
+    });
+
+    try {
+      const store = useArcanaStore.getState();
+      store.resetDemoData();
+      store.setAudioEnabled(true);
+      expect(useArcanaStore.getState().audioEnabled).toBe(true);
+
+      const savedRaw = storageMap.get("koi_arcana_state_v2");
+      expect(savedRaw).toBeTruthy();
+      expect(migratePersistedState(JSON.parse(savedRaw!)).audioEnabled).toBe(true);
+
+      store.toggleAudio();
+      expect(useArcanaStore.getState().audioEnabled).toBe(false);
+      expect(migratePersistedState(JSON.parse(storageMap.get("koi_arcana_state_v2")!)).audioEnabled).toBe(false);
+
+      // Importing a minimal backup without dialogueHistory restores audioEnabled: true cleanly.
+      const backupNoHistory: Record<string, unknown> = {
+        ...createDefaultPersistedState(),
+        audioEnabled: true
+      };
+      delete backupNoHistory.dialogueHistory;
+      expect(store.importBackupJson(JSON.stringify(backupNoHistory))).toBe(true);
+      expect(useArcanaStore.getState().audioEnabled).toBe(true);
+      expect(useArcanaStore.getState().dialogueHistory.length).toBeGreaterThan(0);
+
+      // Importing a backup with audioEnabled: false overrides current true state.
+      const backupMuted: Record<string, unknown> = {
+        ...createDefaultPersistedState(),
+        audioEnabled: false
+      };
+      delete backupMuted.dialogueHistory;
+      expect(store.importBackupJson(JSON.stringify(backupMuted))).toBe(true);
+      expect(useArcanaStore.getState().audioEnabled).toBe(false);
+      expect(useArcanaStore.getState().dialogueHistory.length).toBeGreaterThan(0);
+
+      store.resetDemoData();
+    } finally {
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        writable: true,
+        value: prevWindow
+      });
+      Object.defineProperty(globalThis, "document", {
+        configurable: true,
+        writable: true,
+        value: prevDocument
+      });
+    }
+  });
+
+  it("retries blocked BGM playback on first user gesture unless paused before gesture", async () => {
+    const listeners = new Map<string, Set<() => void>>();
+    const playCalls: number[] = [];
+    let rejectNext = true;
+
+    class MockAudio {
+      src: string;
+      loop = false;
+      preload = "";
+      volume = 1;
+      paused = true;
+      constructor(src: string) {
+        this.src = src;
+      }
+      play() {
+        playCalls.push(Date.now());
+        if (rejectNext) {
+          rejectNext = false;
+          this.paused = true;
+          return Promise.reject(new Error("NotAllowedError"));
+        }
+        this.paused = false;
+        return Promise.resolve();
+      }
+      pause() {
+        this.paused = true;
+      }
+    }
+
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    const prevDocument = (globalThis as { document?: unknown }).document;
+    const prevAudio = (globalThis as { Audio?: unknown }).Audio;
+
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      writable: true,
+      value: {
+        addEventListener: (type: string, fn: () => void) => {
+          let set = listeners.get(type);
+          if (!set) {
+            set = new Set();
+            listeners.set(type, set);
+          }
+          set.add(fn);
+        },
+        removeEventListener: (type: string, fn: () => void) => {
+          listeners.get(type)?.delete(fn);
+        }
+      }
+    });
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      writable: true,
+      value: { hidden: false }
+    });
+    Object.defineProperty(globalThis, "Audio", {
+      configurable: true,
+      writable: true,
+      value: MockAudio
+    });
+
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    try {
+      // Blocked initial play arms gesture listeners and retries on click.
+      soundEngine.syncBgm("/assets/audio/bgm/manor_box.ogg", true, 35);
+      await flush();
+      expect(playCalls).toHaveLength(1);
+      expect(listeners.get("click")?.size ?? 0).toBe(1);
+
+      for (const fn of [...(listeners.get("click") ?? [])]) fn();
+      await flush();
+      expect(playCalls).toHaveLength(2);
+      expect(listeners.get("click")?.size ?? 0).toBe(0);
+
+      // Pause before gesture cancels any queued retry so muting never causes a blip.
+      soundEngine.pauseBgm();
+      rejectNext = true;
+      soundEngine.syncBgm("/assets/audio/bgm/sunny_parlour.ogg", true, 35);
+      await flush();
+      expect(playCalls).toHaveLength(3);
+      expect(listeners.get("click")?.size ?? 0).toBe(1);
+
+      soundEngine.syncBgm("/assets/audio/bgm/sunny_parlour.ogg", false, 35);
+      expect(listeners.get("click")?.size ?? 0).toBe(0);
+      for (const fn of [...(listeners.get("click") ?? [])]) fn();
+      await flush();
+      expect(playCalls).toHaveLength(3);
+    } finally {
+      soundEngine.pauseBgm();
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        writable: true,
+        value: prevWindow
+      });
+      Object.defineProperty(globalThis, "document", {
+        configurable: true,
+        writable: true,
+        value: prevDocument
+      });
+      Object.defineProperty(globalThis, "Audio", {
+        configurable: true,
+        writable: true,
+        value: prevAudio
+      });
+    }
   });
 });

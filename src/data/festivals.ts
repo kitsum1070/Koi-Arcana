@@ -33,6 +33,7 @@ export interface TodayFestival {
   greeting: LocalizedText;
   note: LocalizedText | null;
   step: LocalizedText | null;
+  seal: LocalizedText | null;
   motif: FestiveMotif;
   builtIn: boolean;
 }
@@ -347,6 +348,7 @@ export function resolveTodayFestival(
       greeting: builtIn.greeting,
       note: builtIn.note,
       step: builtIn.step,
+      seal: builtIn.seal,
       motif: builtIn.motif,
       builtIn: true
     };
@@ -360,6 +362,7 @@ export function resolveTodayFestival(
         greeting: own.label,
         note: null,
         step: null,
+        seal: null,
         motif: "spark",
         builtIn: false
       }

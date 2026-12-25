@@ -1,8 +1,9 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { isValidHttpUrl } from "../../data/rescue";
 import { useArcanaStore } from "../../data/store";
 import type { ShelfKind } from "../../data/types";
 import { COPY, pickText } from "../../packs/i18n";
+import { SheetSubpage } from "../sheet/SheetSubpage";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
@@ -23,11 +24,24 @@ export function ShelfSheet() {
   const [url, setUrl] = useState("");
   const [kind, setKind] = useState<ShelfKind>("read");
   const [err, setErr] = useState("");
+  const [heldRead, setHeldRead] = useState<string[]>([]);
 
   const t = COPY[lang];
   const isOpen = activeSheet === "shelf";
 
-  const reads = shelf.filter((item) => item.kind === "read" && !item.read);
+  useEffect(() => {
+    if (isOpen) return;
+    setHeldRead([]);
+    setShowAdd(false);
+  }, [isOpen]);
+
+  const closeAdd = () => {
+    setShowAdd(false);
+    setErr("");
+  };
+
+  const reads = shelf.filter((item) => item.kind === "read" && (!item.read || heldRead.includes(item.id)));
+  const unreadCount = reads.filter((item) => !item.read).length;
   const shortcuts = shelf.filter((item) => item.kind === "shortcut");
 
   const handleSubmit = (e: FormEvent) => {
@@ -58,7 +72,7 @@ export function ShelfSheet() {
       inert={!isOpen}
     >
       <img className="sheet-top-ink" src="/assets/ui/top_frame.webp" width={960} height={160} alt="" aria-hidden="true" />
-      <div className="sheet-bar">
+      <div className="sheet-bar" inert={showAdd}>
         <div className="sheet-title-ornate">
           <h2 className="sheet-title" id="shelfHeading">{t.shelfHeading}</h2>
         </div>
@@ -66,7 +80,7 @@ export function ShelfSheet() {
           <button
             type="button"
             className="arcana-btn arcana-btn-gold arcana-btn-compact"
-            onClick={() => setShowAdd((v) => !v)}
+            onClick={() => setShowAdd(true)}
           >
             {t.newShelf}
           </button>
@@ -79,7 +93,7 @@ export function ShelfSheet() {
         </div>
       </div>
 
-      <div className="sheet-body">
+      <div className="sheet-body" inert={showAdd}>
         <div className="book-tabs">
           <button
             type="button"
@@ -107,69 +121,9 @@ export function ShelfSheet() {
           </button>
         </div>
 
-        {showAdd && (
-          <>
-            <form onSubmit={handleSubmit} noValidate style={{ marginBottom: 18 }}>
-              <div className="cap-group">
-                <label className="cap-label" htmlFor="shelfTitleIn">{t.shelfAddTitleLabel}</label>
-                <input
-                  type="text"
-                  id="shelfTitleIn"
-                  className="ink-input"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={t.shelfAddTitlePh}
-                  autoComplete="off"
-                />
-              </div>
-              <div className="cap-group">
-                <label className="cap-label" htmlFor="shelfUrlIn">{t.shelfAddUrlLabel}</label>
-                <input
-                  type="url"
-                  id="shelfUrlIn"
-                  className="ink-input"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://..."
-                  autoComplete="off"
-                />
-              </div>
-              <div className="cap-group">
-                <label className="cap-label" htmlFor="shelfKindIn">{t.shelfAddKindLabel}</label>
-                <select
-                  id="shelfKindIn"
-                  className="cap-select"
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value as ShelfKind)}
-                >
-                  <option value="read">{t.shelfRead}</option>
-                  <option value="shortcut">{t.shelfShortcut}</option>
-                </select>
-              </div>
-              <p className="field-error" role="alert">{err}</p>
-              <div className="rescue-scroll-actions" style={{ marginTop: 8 }}>
-                <button
-                  type="button"
-                  className="arcana-btn arcana-btn-ghost"
-                  onClick={() => {
-                    setShowAdd(false);
-                    setErr("");
-                  }}
-                >
-                  {t.cancelBtn}
-                </button>
-                <button type="submit" className="arcana-btn arcana-btn-primary">
-                  {t.saveShelfBtn}
-                </button>
-              </div>
-            </form>
-            <div className="ornate-divider" aria-hidden="true" />
-          </>
-        )}
-
         {(filter === "all" || filter === "read") && (
           <>
-            <h3 className="section-kicker">{t.shelfRead} ({reads.length})</h3>
+            <h3 className="section-kicker">{t.shelfRead} ({unreadCount})</h3>
             {reads.length === 0 ? (
               <div className="empty-folio">
                 <p className="empty-title">{t.shelfEmptyTitle}</p>
@@ -177,36 +131,43 @@ export function ShelfSheet() {
               </div>
             ) : (
               reads.map((item, idx) => (
-                <article key={item.id} className="folio-entry">
+                <article key={item.id} className={`folio-entry${item.read ? " is-read" : ""}`}>
                   <span className="folio-numeral" aria-hidden="true">
                     {ROMAN[idx] ?? String(idx + 1)}
                   </span>
                   <div className="folio-body">
-                    <h4 className="folio-title">{pickText(item.title, lang)}</h4>
+                    <h4 className="folio-title">
+                      {pickText(item.title, lang)}
+                      {item.read && <span className="sr-only">（{t.markRead}）</span>}
+                    </h4>
                     <p className="folio-note">
                       {item.note}
                       {item.inNow ? ` · ${t.sentToNowBadge}` : ""}
                     </p>
                     <div className="folio-links">
-                      {!item.inNow && (
-                        <button
-                          type="button"
-                          className="ink-text-action ink-text-action-accent"
-                          onClick={() => sendShelfToNow(item.id)}
-                        >
-                          {t.sendToNow}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="ink-text-action ink-text-action-accent"
+                        disabled={item.inNow || item.read}
+                        onClick={() => sendShelfToNow(item.id)}
+                      >
+                        {t.sendToNow}
+                      </button>
                       <button
                         type="button"
                         className="ink-text-action"
-                        onClick={() => markShelfRead(item.id)}
+                        disabled={item.read}
+                        onClick={() => {
+                          setHeldRead((prev) => [...prev, item.id]);
+                          markShelfRead(item.id);
+                        }}
                       >
                         {t.markRead}
                       </button>
                       <button
                         type="button"
                         className="ink-text-action"
+                        disabled={item.read}
                         onClick={() => removeShelfItem(item.id)}
                       >
                         {t.deleteBtn}
@@ -256,6 +217,66 @@ export function ShelfSheet() {
           </>
         )}
       </div>
+
+      <SheetSubpage
+        open={showAdd}
+        headingId="shelfSubpageHeading"
+        heading={t.newShelfHeading}
+        closeLabel={t.cancelBtn}
+        onClose={closeAdd}
+      >
+        <form onSubmit={handleSubmit} noValidate>
+          <div className="cap-group">
+            <label className="cap-label" htmlFor="shelfTitleIn">{t.shelfAddTitleLabel}</label>
+            <input
+              type="text"
+              id="shelfTitleIn"
+              className="ink-input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t.shelfAddTitlePh}
+              autoComplete="off"
+            />
+          </div>
+          <div className="cap-group">
+            <label className="cap-label" htmlFor="shelfUrlIn">{t.shelfAddUrlLabel}</label>
+            <input
+              type="url"
+              id="shelfUrlIn"
+              className="ink-input"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://..."
+              autoComplete="off"
+            />
+          </div>
+          <div className="cap-group">
+            <label className="cap-label" htmlFor="shelfKindIn">{t.shelfAddKindLabel}</label>
+            <select
+              id="shelfKindIn"
+              className="cap-select"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as ShelfKind)}
+            >
+              <option value="read">{t.shelfRead}</option>
+              <option value="shortcut">{t.shelfShortcut}</option>
+            </select>
+          </div>
+          <p className="field-error" role="alert">{err}</p>
+          <div className="rescue-scroll-actions" style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              className="arcana-btn arcana-btn-ghost"
+              onClick={closeAdd}
+            >
+              {t.cancelBtn}
+            </button>
+            <button type="submit" className="arcana-btn arcana-btn-primary">
+              {t.saveShelfBtn}
+            </button>
+          </div>
+        </form>
+      </SheetSubpage>
     </section>
   );
 }

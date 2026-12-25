@@ -113,6 +113,8 @@ export interface PersistedArcanaState {
   touchVfx: TouchVfxStyle;
   touchSfx: boolean;
   idleSpeech: boolean;
+  festiveDecor: boolean;
+  festivalStamps: string[];
   dialogueStyle: DialogueStyle;
   themeHarmony: ThemeHarmony;
   weatherMode: WeatherMode;

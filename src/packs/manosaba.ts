@@ -800,7 +800,21 @@ export function resolveRoomBgm(roomId: RoomId): BgmTrackId {
   }
 }
 
-export function resolveBgmUrl(selection: BgmSelection, roomId: RoomId): string {
-  const trackId: BgmTrackId = selection === "auto" ? resolveRoomBgm(roomId) : selection;
+export function resolveBgmTrackId(
+  selection: BgmSelection,
+  roomId: RoomId,
+  randomTrackId: BgmTrackId = BGM_TRACKS[0].id
+): BgmTrackId {
+  if (selection === "auto") return resolveRoomBgm(roomId);
+  if (selection === "random") return randomTrackId;
+  return selection;
+}
+
+export function resolveBgmUrl(
+  selection: BgmSelection,
+  roomId: RoomId,
+  randomTrackId?: BgmTrackId
+): string {
+  const trackId = resolveBgmTrackId(selection, roomId, randomTrackId);
   return `/assets/audio/bgm/${trackId}.ogg`;
 }

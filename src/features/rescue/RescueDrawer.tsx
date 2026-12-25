@@ -181,7 +181,11 @@ export function RescueDrawer() {
               <div className="arcana-timer-readout" role="timer" aria-live="off">
                 {formatClock(activeTimer.remainingSec)}
               </div>
-            ) : null}
+            ) : (
+              <div className="arcana-timer-readout is-idle" aria-hidden="true">
+                {formatClock(picked.task.dur * 60)}
+              </div>
+            )}
 
             <p className="arcana-title">{titleText}</p>
             <p className="arcana-meta">

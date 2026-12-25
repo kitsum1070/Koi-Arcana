@@ -1,6 +1,6 @@
 import { useArcanaStore } from "../../data/store";
 import { COPY, pickText } from "../../packs/i18n";
-import { CHARACTERS, CHARACTER_ORDER, ROOMS } from "../../packs/manosaba";
+import { CHARACTERS, CHARACTER_ORDER } from "../../packs/manosaba";
 
 const EXPRESSIONS = ["default", "smile", "blush", "angry", "surprised", "pensive"] as const;
 
@@ -12,10 +12,8 @@ export function StageSheet() {
   const duoFrontMode = useArcanaStore((s) => s.duoFrontMode);
   const activeSpeakerId = useArcanaStore((s) => s.activeSpeakerId);
   const randomCharacter = useArcanaStore((s) => s.randomCharacter);
-  const randomRoom = useArcanaStore((s) => s.randomRoom);
   const characterScale = useArcanaStore((s) => s.characterScale);
   const characterFraming = useArcanaStore((s) => s.characterFraming);
-  const roomId = useArcanaStore((s) => s.roomId);
   const posture = useArcanaStore((s) => s.posture);
   const secondaryPosture = useArcanaStore((s) => s.secondaryPosture);
   const activeLine = useArcanaStore((s) => s.activeLine);
@@ -26,8 +24,6 @@ export function StageSheet() {
   const focusStageCharacter = useArcanaStore((s) => s.focusStageCharacter);
   const selectCharacter = useArcanaStore((s) => s.selectCharacter);
   const rollRandomCharacter = useArcanaStore((s) => s.rollRandomCharacter);
-  const selectRoom = useArcanaStore((s) => s.selectRoom);
-  const rollRandomRoom = useArcanaStore((s) => s.rollRandomRoom);
   const setCharacterScale = useArcanaStore((s) => s.setCharacterScale);
   const setCharacterFraming = useArcanaStore((s) => s.setCharacterFraming);
   const previewExpression = useArcanaStore((s) => s.previewExpression);
@@ -61,7 +57,7 @@ export function StageSheet() {
         <button
           type="button"
           className="sheet-close-sprite"
-          aria-label={lang === "hk" ? "關閉書齋與同伴" : "閉じる"}
+          aria-label={lang === "hk" ? "關閉同伴" : "閉じる"}
           onClick={closeSheets}
         />
       </div>
@@ -125,16 +121,15 @@ export function StageSheet() {
           </label>
           <div className="char-size-meta">
             <span className="char-size-value" id="charSizeValue">{characterScale}%</span>
-            {characterScale !== 100 && (
-              <button
-                type="button"
-                className="ink-text-action"
-                id="charSizeResetBtn"
-                onClick={() => setCharacterScale(100)}
-              >
-                {t.charSizeReset}
-              </button>
-            )}
+            <button
+              type="button"
+              className="ink-text-action"
+              id="charSizeResetBtn"
+              disabled={characterScale === 100}
+              onClick={() => setCharacterScale(100)}
+            >
+              {t.charSizeReset}
+            </button>
           </div>
         </div>
         <div className="mano-slider-wrap char-size-row">
@@ -275,37 +270,6 @@ export function StageSheet() {
               </button>
             );
           })}
-        </div>
-
-        <div className="ornate-divider" aria-hidden="true" />
-
-        <div className="stage-row-head">
-          <h3 className="section-kicker">{t.roomsSec}</h3>
-          <button
-            type="button"
-            className={`arcana-btn arcana-btn-compact${randomRoom ? " arcana-btn-gold" : " arcana-btn-ghost"}`}
-            id="randomRoomBtn"
-            aria-pressed={randomRoom}
-            onClick={rollRandomRoom}
-          >
-            {t.randomRoomBtn}
-          </button>
-        </div>
-        <div className="room-gallery">
-          {ROOMS.map((rm) => (
-            <button
-              key={rm.id}
-              type="button"
-              className="room-plate"
-              data-pick-room={rm.id}
-              aria-pressed={roomId === rm.id}
-              onClick={() => selectRoom(rm.id)}
-            >
-              <img className="room-plate-bg" src={rm.bg} width={1440} height={720} alt="" />
-              <span className="room-plate-scrim" aria-hidden="true" />
-              <span className="room-plate-label">{pickText(rm.name, lang)}</span>
-            </button>
-          ))}
         </div>
       </div>
     </section>
