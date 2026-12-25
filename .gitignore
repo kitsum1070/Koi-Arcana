@@ -9,9 +9,6 @@ coverage/
 .env.local
 .env.*.local
 
-# Generated runtime assets copied from sibling ../manosaba by scripts/prepare_manosaba_pack.py
-public/assets/
-
 # Editor and OS noise
 .DS_Store
 Thumbs.db
