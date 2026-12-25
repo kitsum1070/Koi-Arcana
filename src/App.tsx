@@ -15,7 +15,7 @@ import { applyPaletteToDocument, resolveHarmonyPalette } from "./packs/themes";
 export function App() {
   const lang = useArcanaStore((s) => s.lang);
   const roomId = useArcanaStore((s) => s.roomId);
-  const charId = useArcanaStore((s) => s.charId);
+  const activeSpeakerId = useArcanaStore((s) => s.activeSpeakerId);
   const themeHarmony = useArcanaStore((s) => s.themeHarmony);
   const dialogueStyle = useArcanaStore((s) => s.dialogueStyle);
   const weatherMode = useArcanaStore((s) => s.weatherMode);
@@ -35,6 +35,7 @@ export function App() {
   const prefillCapture = useArcanaStore((s) => s.prefillCapture);
   const tickFocusTimer = useArcanaStore((s) => s.tickFocusTimer);
   const runUndo = useArcanaStore((s) => s.runUndo);
+  const syncBgmPlayback = useArcanaStore((s) => s.syncBgmPlayback);
 
   const t = COPY[lang];
 
@@ -44,7 +45,7 @@ export function App() {
       document.body.setAttribute("data-harmony", themeHarmony);
       document.body.setAttribute("data-dialogue", dialogueStyle);
       const eff = resolveEffectiveWeather(weatherMode, weatherManual, weatherLive, new Date());
-      const palette = resolveHarmonyPalette(themeHarmony, roomId, charId, eff.condition);
+      const palette = resolveHarmonyPalette(themeHarmony, roomId, activeSpeakerId, eff.condition);
       applyPaletteToDocument(palette);
     };
     syncPalette();
@@ -54,7 +55,7 @@ export function App() {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", syncPalette);
     };
-  }, [roomId, charId, themeHarmony, dialogueStyle, weatherMode, weatherManual, weatherLive]);
+  }, [roomId, activeSpeakerId, themeHarmony, dialogueStyle, weatherMode, weatherManual, weatherLive]);
 
   useEffect(() => {
     document.documentElement.lang = t.htmlLang;
@@ -89,6 +90,12 @@ export function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeSheet, rescueOpen, closeSheets, setRescueOpen]);
+
+  useEffect(() => {
+    const onVisibility = () => syncBgmPlayback(document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [syncBgmPlayback]);
 
   const activeDock = activeSheet === "goals" ? "goals" : activeSheet === "shelf" ? "shelf" : "now";
 

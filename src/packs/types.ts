@@ -36,6 +36,19 @@ export interface VoiceLine {
   category?: ReactionCategory;
 }
 
+export interface DuoTurn {
+  speaker: CharacterId;
+  posture: Exclude<PostureId, "blink">;
+  audio: string;
+  text: LocalizedText;
+}
+
+export interface DuoConversation {
+  id: string;
+  pair: [CharacterId, CharacterId];
+  turns: DuoTurn[];
+}
+
 export type CharacterId =
   | "ema"
   | "hiro"
@@ -69,7 +82,19 @@ export interface CharacterPack {
   captureLineIdx: number;
 }
 
-export type RoomId = "sakura_library" | "warm_cabin" | "moonlit_attic" | "stained_cloister";
+export type RoomId =
+  | "sakura_library"
+  | "warm_cabin"
+  | "moonlit_attic"
+  | "stained_cloister"
+  | "velvet_parlour"
+  | "chandelier_lounge"
+  | "portrait_stairs"
+  | "atelier_studio"
+  | "fountain_courtyard"
+  | "manor_front"
+  | "emerald_pond"
+  | "rainbow_meadow";
 
 export interface RoomPack {
   id: RoomId;
@@ -78,14 +103,26 @@ export interface RoomPack {
   particleRgb: string;
 }
 
-export interface FestivalEntry {
-  date: string;
-  label: LocalizedText;
-}
-
 export type TouchVfxStyle = "petals" | "ink_ripple" | "starlight" | "arcane_seal" | "none";
+export type CharacterFraming = "full" | "height";
 export type DialogueStyle = "grimoire" | "parchment" | "inkstage";
 export type ThemeHarmony = "auto_room" | "auto_character" | "auto_weather" | "festival_gold";
 export type WeatherCondition = "clear" | "cloudy" | "rain" | "storm" | "snow" | "night";
 export type WeatherMode = "auto" | "manual" | "live";
 export type SeasonId = "spring" | "summer" | "autumn" | "winter";
+
+export type BgmTrackId =
+  | "manor_box"
+  | "sunny_parlour"
+  | "afternoon_tea"
+  | "quiet_piano"
+  | "starlit_guitar"
+  | "moonlit_harp";
+
+export type BgmSelection = "auto" | BgmTrackId;
+
+export interface BgmTrackPack {
+  id: BgmTrackId;
+  url: string;
+  name: LocalizedText;
+}

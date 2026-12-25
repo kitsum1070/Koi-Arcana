@@ -26,8 +26,8 @@ Active palette stays within deep ink charcoal (`#0d090b`), weathered parchment (
 
 | Harmony mode | Rule |
 |---|---|
-| `auto_room` | Matches active room (`sakura_library` crimson, `warm_cabin` gold, `moonlit_attic` silver, `stained_cloister` rose) |
-| `auto_character` | Matches active navigator (`hiro` crimson, `ema` rose, `sherry` gold, `meruru` silver) |
+| `auto_room` | Matches active room (12 curated scenes across crimson, gold, silver, rose, and slate-teal palettes) |
+| `auto_character` | Bespoke per-character accent palette for all 13 Witch Candidates (`hiro` crimson `#f45f6f`, `leia` champagne gold `#ebcb7a`, `sherry` cerulean `#76c2f5`, `margo` amethyst `#c69cf2`, `hanna` emerald `#88d48c`, `coco` tangerine `#f59c5b`, `noah` turquoise `#6fd9e6`, `anan` periwinkle `#95b3f0`, `ema` sakura rose `#f29db5`, `alisa` scarlet `#f5725f`, `miria` honey `#f2c480`, `nanoka` slate `#b4c4d4`, `meruru` frost pearl `#cddff2`) |
 | `auto_weather` | Matches effective weather (`rain`/`storm` slate-teal, `snow`/`cloudy` silver, `clear` gold, `night` crimson) |
 | `festival_gold` | Vermilion and antique gold celebratory treatment |
 
@@ -37,7 +37,7 @@ All dialogue frames keep the text uncluttered (no mood tag, advance dots, duplic
 
 | Style ID | Visual treatment |
 |---|---|
-| `grimoire` (default, `典藏花紋`) | Gothic reliquary bookplate over `log_base.webp` with a subtle repeating baroque damask watermark, double gold hairline frame with rotated diamond corner pins, theme-tinted acanthus flourishes (`NormalPrinter_Grass_{1,2}`), overlapping `NamePlateBase` diamond seal, `NameUnderline`, and `toast_normal_line.webp` bottom ornament |
+| `grimoire` (default, `典藏花紋`) | Gothic reliquary bookplate over `log_base.webp` with a subtle repeating baroque damask watermark, double gold hairline frame with rotated diamond corner pins, theme-tinted acanthus flourishes (`NormalPrinter_Grass_{1,2}`), *Manosaba* speckled diamond nameplate (`initial_frame.webp`) holding the oversized signature-coloured initial beside the white remaining name, `NameUnderline`, and `toast_normal_line.webp` bottom ornament. The top-right lobby Settings trigger matches the original game corner silhouette: flush baroque scrollwork (`menu_corner_flourish.webp`) behind twin interlocking gears (`menu_btn.webp`) |
 | `parchment` (`羊皮卷軸`) | Aged storybook parchment over `dialog_base.webp` with warm sepia vignette, deep `#1c1215` ink text, double garnet hairline frame with corner pins, ink-stamped crimson botanical flourishes, and brushed garnet header rule |
 | `inkstage` (`黑墨書頁`) | Borderless feathered ink-mist backdrop dissolving cleanly into the room, overlapping `NamePlateBase` diamond crest, brushed `NameUnderline`, floating trailing botanical flourish, and bottom hairline ornament |
 
@@ -51,9 +51,31 @@ Controls avoid flat solid-colour HTML rectangles and avoid stretching narrow spr
 | Tier 2 (medium plaques) | `+ 新目標`, `開始執行`, `完成`, `匯出 JSON`, weather fetch actions | Textured `log_base.webp` plaques glazed with antique gold-umber, deep garnet-crimson, or obsidian-parchment patina, inset double bevel, and fixed-size CSS corner L-brackets that never distort at any width |
 | Tier 3 (micro-actions & painted chips) | `執行`, `完成` step actions, Settings chips, Rescue filters, `ON | OFF` toggles | Step micro-actions use corner-bracket dark/gold filigree frames; option chips restore painted `tab_default.webp` / `tab_active.webp` brushwork; toggles pair `toggle_outline.webp` with painted `toggle_off.webp` and patina-glazed `toggle_on.webp` halves for clear polarity |
 
+## Festival days
+
+A festival day is marked by one hanging banner under the date badge: an ink strip with gold hairline edges and a swallow-tail cut, the festival name set vertically in `TsukushiMincho`. It is the only festival ornament on the HUD and opens the Season sheet dates tab.
+
+`SeasonCanvas` layers one motif over the weather particles, drawn as flat shapes with no glow: `snow` (six-arm flakes), `lantern` (rising vermilion lanterns with gold caps), `spark` and `star` (four-point gold glints), `petal` (blossom ellipses) and `ember` (rising orange motes). Motifs follow the `seasonFx` toggle and stop under reduced motion.
+
 ## Touch VFX and audio feedback
 
-Five selectable canvas Touch VFX modes (`petals`, `ink_ripple`, `starlight`, `arcane_seal`, `none`) render on a pooled, zero-idle-CPU `<canvas>` overlay and share an interactive preview pad inside Settings. Audio always boots muted (`audioEnabled: false`); ten tactile `.flac` UI SFX are throttled (`>=90ms` gap) and gated behind both master audio and `touchSfx`.
+Five selectable canvas Touch VFX modes (`petals`, `ink_ripple`, `starlight`, `arcane_seal`, `none`) render on a capped (96 marks), zero-idle-CPU `<canvas>` overlay and share an interactive preview pad inside Settings. Motion is time-based, so a burst lasts the same on 60 Hz and 120 Hz screens.
+
+| Mode | Shape |
+| --- | --- |
+| `petals` | Notched sakura petals that flutter and drift down from a thin ring |
+| `ink_ripple` | Brush-weight ink rings (one accent, one parchment) with scattered ink drops |
+| `starlight` | Four-point stars that twinkle outward from a short flash, with rising motes |
+| `arcane_seal` | Star chart: a point of light strikes, a star traces the graduated dial as it turns into place, an accent-coloured ecliptic ring counter-turns, and one of five constellations links up star by star. The dial then parts into four arcs and the stars drift out last |
+
+- Every mark carries a thin dark ink edge so parchment and gold stay visible over pale character art.
+- The character's reaction adds a small accent on top of the chosen mode: rising hearts for a blush, crimson spikes for anger, gold stars for delight. A calm reaction adds nothing.
+- The star chart opens to a 54px radius so it shows around a fingertip, never repeats a constellation twice running, and a new tap closes any chart still open.
+- A horizontal rub leaves a light trail of the chosen mode along the finger path.
+- Under `prefers-reduced-motion: reduce` nothing travels: each touch shows one still mark of the chosen mode that fades out, and the rub trail is off.
+- With `none` selected the Settings preview shows a plain "off" line in place of the pad.
+
+Audio always boots muted (`audioEnabled: false`); ten tactile `.flac` UI SFX are throttled (`>=90ms` gap) and gated behind both master audio and `touchSfx`. Six looping background music tracks transcoded from `manosaba/manosaba_audio/bgm/` (`manor_box`, `sunny_parlour`, `afternoon_tea`, `quiet_piano`, `starlit_guitar`, `moonlit_harp`) follow the active room by default (`跟隨書齋`) or can be chosen manually in Settings, with an independent `ON / OFF` switch, volume slider, automatic voice ducking while dialogue speaks, and pause on background tab hide.
 
 ## Character pack contract and postures
 
@@ -86,5 +108,6 @@ Hit-zone interaction mapping on the standing navigator:
 - Tarot-Arcana Rescue drawer (`5m / 10m / 15m / 30m`, `外出 / 在家`) renders a single gilded Arcana card with bespoke woodcut SVG emblem, Roman numeral, 3D Y-axis card flip on redraw, and a working countdown Focus Mini-Timer that persists as a compact golden lobby chip when minimised.
 - Star-track goals organise goals into `全部 / 長期 / 日常 / 重複` tabs with circular SVG astrolabe progress rings, inline goal and step editing (`title`, `category`, `monthlyTarget`, `dur`, `ctx`, `kind`), spine-aligned star-node steps (`執行`, `完成`, `移除` with undo), inline step addition with duration selector, and a companion chibi encouragement strip.
 - Season, Weather & Log sheet keeps the concise date and weather readout centred cleanly inside `clock_base.webp` with seasonal prose underneath, alongside custom personal dates (with days-until counts and delete/undo), offline/manual/opt-in Open-Meteo weather controls, and a replayable 15-line dialogue backlog.
-- Stage sheet renders the sharp `manosaba.com` `原罪` dossier with a live bust expression preview (`平常 / 微笑 / 臉紅 / 生氣 / 驚訝 / 沉思`) and spoken caption strip directly above the 13-character chibi switcher and 4-room gallery.
+- Stage sheet renders the sharp `manosaba.com` `原罪` dossier with a live bust expression preview (`平常 / 微笑 / 臉紅 / 生氣 / 驚訝 / 沉思`) and spoken caption strip, a `立繪大小` slider (`70%` to `130%`, feet anchored to the floor with zero drift), a `顯示全身` / `依身高取景` framing toggle (height framing keeps each navigator's head line fixed by relative stature and crops the legs instead of shrinking the art), `單人 / 雙人對話` mode toggle with `隨機同伴` reroll across all 13 characters, a two-slot duo tray with `×` removal and click-to-unselect support (`2 · 請點選第 2 位` when only one character remains selected), `1` / `2` slot badges, and `隨機佈景` reroll across all 12 curated study and estate rooms. Character selection stays quiet inside the sheet (only tactile SFX) so browsing never triggers overlapping dialogue clips.
+- Duo mode renders both standing characters side by side at full equal brightness (no listening dimming), with selectable front-layer order (`說話者在前`, slot 1, or slot 2), a dual-chibi HUD trigger on `#openStageBtn`, and continuous auto-playing multi-turn conversations (3 to 4 strictly alternating turns, including 38 curated canonical exchanges from `manosaba` and `98` `.ogg` clips under `public/assets/audio/voice/duo/` plus role-matched natural cross-talk for all 78 possible pairs).
 - Settings sheet includes live in-place previews for Dialogue Style (`grimoire`, `parchment`, `inkstage` over the active study room) and Theme Harmony (active brushwork source badge and three diamond accent medallions) plus the interactive Touch VFX ink-mirror stage.

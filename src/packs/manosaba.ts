@@ -1,4 +1,13 @@
-import type { CharacterId, CharacterPack, FestivalEntry, PostureId, RoomPack } from "./types";
+import type {
+  BgmSelection,
+  BgmTrackId,
+  BgmTrackPack,
+  CharacterId,
+  CharacterPack,
+  PostureId,
+  RoomId,
+  RoomPack
+} from "./types";
 
 function makePostureUrl(id: CharacterId): (posture: PostureId) => string {
   return (posture) => `/assets/chars/${id}_${posture}.webp`;
@@ -748,13 +757,50 @@ export const ROOMS: RoomPack[] = [
   { id: "sakura_library", bg: "/assets/bgs/sakura_library.webp", name: { hk: "櫻花書齋", ja: "桜の図書室" }, particleRgb: "246, 224, 228" },
   { id: "warm_cabin", bg: "/assets/bgs/warm_cabin.webp", name: { hk: "暖燈木屋", ja: "灯りの木造部屋" }, particleRgb: "250, 220, 170" },
   { id: "moonlit_attic", bg: "/assets/bgs/moonlit_attic.webp", name: { hk: "星夜閣樓", ja: "月明かりの屋根裏" }, particleRgb: "228, 236, 250" },
-  { id: "stained_cloister", bg: "/assets/bgs/stained_cloister.webp", name: { hk: "彩繪迴廊", ja: "ステンドグラス回廊" }, particleRgb: "242, 212, 222" }
+  { id: "stained_cloister", bg: "/assets/bgs/stained_cloister.webp", name: { hk: "彩繪迴廊", ja: "ステンドグラス回廊" }, particleRgb: "242, 212, 222" },
+  { id: "velvet_parlour", bg: "/assets/bgs/velvet_parlour.webp", name: { hk: "紅絨壁爐廳", ja: "深紅の暖炉間" }, particleRgb: "244, 198, 190" },
+  { id: "chandelier_lounge", bg: "/assets/bgs/chandelier_lounge.webp", name: { hk: "放映娛樂室", ja: "映写の娯楽室" }, particleRgb: "248, 224, 186" },
+  { id: "portrait_stairs", bg: "/assets/bgs/portrait_stairs.webp", name: { hk: "畫廊木梯", ja: "肖像画の階段" }, particleRgb: "242, 218, 184" },
+  { id: "atelier_studio", bg: "/assets/bgs/atelier_studio.webp", name: { hk: "靜謐畫室", ja: "静かなアトリエ" }, particleRgb: "212, 228, 248" },
+  { id: "fountain_courtyard", bg: "/assets/bgs/fountain_courtyard.webp", name: { hk: "噴泉中庭", ja: "噴水の中庭" }, particleRgb: "216, 242, 226" },
+  { id: "manor_front", bg: "/assets/bgs/manor_front.webp", name: { hk: "古堡正門", ja: "洋館の正門" }, particleRgb: "224, 232, 248" },
+  { id: "emerald_pond", bg: "/assets/bgs/emerald_pond.webp", name: { hk: "林間秘湖", ja: "森のほとり" }, particleRgb: "210, 242, 232" },
+  { id: "rainbow_meadow", bg: "/assets/bgs/rainbow_meadow.webp", name: { hk: "虹彩花田", ja: "虹の花畑" }, particleRgb: "246, 232, 248" }
 ];
 
-export const FESTIVALS: FestivalEntry[] = [
-  { date: "12/24", label: { hk: "平安夜 · 暖燈晚茶", ja: "クリスマスイブ・暖かい紅茶" } },
-  { date: "01/01", label: { hk: "元旦 · 新年第一頁", ja: "元日・新年の最初の頁" } },
-  { date: "02/17", label: { hk: "農曆新年 · 初一迎春", ja: "旧正月・迎春" } },
-  { date: "06/19", label: { hk: "端午節 · 仲夏艾草", ja: "端午・夏のはじまり" } },
-  { date: "09/25", label: { hk: "中秋節 · 賞月點燈", ja: "中秋・月見と灯り" } }
+export const BGM_TRACKS: BgmTrackPack[] = [
+  { id: "manor_box", url: "/assets/audio/bgm/manor_box.ogg", name: { hk: "古堡八音盒", ja: "洋館のオルゴール" } },
+  { id: "sunny_parlour", url: "/assets/audio/bgm/sunny_parlour.ogg", name: { hk: "午後暖弦", ja: "午後の陽だまり" } },
+  { id: "afternoon_tea", url: "/assets/audio/bgm/afternoon_tea.ogg", name: { hk: "茶會輕步", ja: "ティータイム" } },
+  { id: "quiet_piano", url: "/assets/audio/bgm/quiet_piano.ogg", name: { hk: "書齋獨奏", ja: "静かなピアノ" } },
+  { id: "starlit_guitar", url: "/assets/audio/bgm/starlit_guitar.ogg", name: { hk: "夜燈木結他", ja: "夜灯りのギター" } },
+  { id: "moonlit_harp", url: "/assets/audio/bgm/moonlit_harp.ogg", name: { hk: "星夜豎琴", ja: "星夜のハープ" } }
 ];
+
+export function resolveRoomBgm(roomId: RoomId): BgmTrackId {
+  switch (roomId) {
+    case "sakura_library":
+    case "portrait_stairs":
+      return "manor_box";
+    case "warm_cabin":
+    case "velvet_parlour":
+      return "sunny_parlour";
+    case "chandelier_lounge":
+    case "fountain_courtyard":
+    case "rainbow_meadow":
+      return "afternoon_tea";
+    case "atelier_studio":
+    case "stained_cloister":
+      return "quiet_piano";
+    case "emerald_pond":
+    case "manor_front":
+      return "starlit_guitar";
+    case "moonlit_attic":
+      return "moonlit_harp";
+  }
+}
+
+export function resolveBgmUrl(selection: BgmSelection, roomId: RoomId): string {
+  const trackId: BgmTrackId = selection === "auto" ? resolveRoomBgm(roomId) : selection;
+  return `/assets/audio/bgm/${trackId}.ogg`;
+}

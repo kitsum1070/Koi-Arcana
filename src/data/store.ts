@@ -1,8 +1,12 @@
 import { create } from "zustand";
 import { soundEngine } from "../audio/soundEngine";
+import { CANONICAL_DUO_CONVERSATIONS, getConversationsForPair, getPreferredPartner, pairKey } from "../packs/duoDialogues";
 import { COPY } from "../packs/i18n";
-import { CHARACTERS, FESTIVALS } from "../packs/manosaba";
+import { CHARACTERS, CHARACTER_ORDER, ROOMS, resolveBgmUrl } from "../packs/manosaba";
+import { STORY_LINES } from "../packs/storyLines";
 import type {
+  BgmSelection,
+  CharacterFraming,
   CharacterId,
   DialogueStyle,
   LangCode,
@@ -16,11 +20,12 @@ import type {
   WeatherCondition,
   WeatherMode
 } from "../packs/types";
-import { resolveReaction, type ReactionState, type TouchZone } from "./characterReactions";
+import { resolveAmbientLine, resolveReaction, type ReactionState, type TouchZone } from "./characterReactions";
 import { createDefaultPersistedState } from "./defaults";
 import type {
   ActiveFocusTimer,
   DialogueLogEntry,
+  DuoFrontMode,
   DurationMinutes,
   FilterDuration,
   GoalCategory,
@@ -31,6 +36,7 @@ import type {
   TaskEnergy,
   TaskKind
 } from "./types";
+import { resolveTodayFestival } from "./festivals";
 import { currentMonthKey, normalizeMmDd, resolveEffectiveWeather } from "./weather";
 
 const STORAGE_KEY = "koi_arcana_state_v2";
@@ -52,7 +58,20 @@ const VALID_CHARS: CharacterId[] = [
   "coco",
   "meruru"
 ];
-const VALID_ROOMS: RoomId[] = ["sakura_library", "warm_cabin", "moonlit_attic", "stained_cloister"];
+const VALID_ROOMS: RoomId[] = [
+  "sakura_library",
+  "warm_cabin",
+  "moonlit_attic",
+  "stained_cloister",
+  "velvet_parlour",
+  "chandelier_lounge",
+  "portrait_stairs",
+  "atelier_studio",
+  "fountain_courtyard",
+  "manor_front",
+  "emerald_pond",
+  "rainbow_meadow"
+];
 const VALID_VFX: TouchVfxStyle[] = ["petals", "ink_ripple", "starlight", "arcane_seal", "none"];
 const VALID_DIALOGUES: DialogueStyle[] = ["grimoire", "parchment", "inkstage"];
 const VALID_HARMONIES: ThemeHarmony[] = ["auto_room", "auto_character", "auto_weather", "festival_gold"];
@@ -60,6 +79,16 @@ const VALID_WEATHER_MODES: WeatherMode[] = ["auto", "manual", "live"];
 const VALID_WEATHER_CONDS: WeatherCondition[] = ["clear", "cloudy", "rain", "storm", "snow", "night"];
 const VALID_DURS: FilterDuration[] = [5, 10, 15, 30];
 const VALID_CTXS: TaskContext[] = ["anywhere", "home"];
+const VALID_DUO_FRONT_MODES: DuoFrontMode[] = ["speaker", "slot0", "slot1"];
+const VALID_BGM_SELECTIONS: BgmSelection[] = [
+  "auto",
+  "manor_box",
+  "sunny_parlour",
+  "afternoon_tea",
+  "quiet_piano",
+  "starlit_guitar",
+  "moonlit_harp"
+];
 
 export type SheetId = "goals" | "shelf" | "capture" | "stage" | "season" | "settings" | null;
 export type SeasonTab = "dates" | "weather" | "log";
@@ -68,13 +97,14 @@ function pickEnum<T extends string | number>(val: unknown, allowed: readonly T[]
   return allowed.includes(val as T) ? (val as T) : fallback;
 }
 
-function isTodayFestival(customDates: { date: string }[], now: Date = new Date()): boolean {
-  const mmdd = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")}`;
-  return (
-    FESTIVALS.some((f) => f.date === mmdd) ||
-    customDates.some((d) => normalizeMmDd(d.date) === mmdd)
-  );
+function isTodayFestival(
+  customDates: Parameters<typeof resolveTodayFestival>[0],
+  now: Date = new Date()
+): boolean {
+  return resolveTodayFestival(customDates, now) !== null;
 }
+
+let festivalGreetedDay = "";
 
 function parseShelfDuration(note: string): DurationMinutes {
   const m = note.match(/(\d+)\s*m/i);
@@ -139,20 +169,50 @@ export function migratePersistedState(raw: unknown): PersistedArcanaState {
         ? "inkstage"
         : p.dialogueStyle;
 
+  const fallbackCharId = pickEnum(p.charId, VALID_CHARS, defaults.charId);
+  const dedupedActive: CharacterId[] = [];
+  if (Array.isArray(p.activeChars)) {
+    for (const candidate of p.activeChars) {
+      if (VALID_CHARS.includes(candidate as CharacterId) && !dedupedActive.includes(candidate as CharacterId)) {
+        dedupedActive.push(candidate as CharacterId);
+        if (dedupedActive.length === 2) break;
+      }
+    }
+  }
+  const activeChars: CharacterId[] = dedupedActive.length > 0 ? dedupedActive : [fallbackCharId];
+  const charId = activeChars[0];
+  const characterScale =
+    typeof p.characterScale === "number" && Number.isFinite(p.characterScale)
+      ? Math.max(70, Math.min(130, Math.round(p.characterScale)))
+      : (defaults.characterScale ?? 100);
+
   return {
     version: typeof p.version === "number" && Number.isFinite(p.version) ? p.version : defaults.version,
     lang: pickEnum(p.lang, VALID_LANGS, defaults.lang),
-    charId: pickEnum(p.charId, VALID_CHARS, defaults.charId),
+    charId,
+    activeChars,
+    duoFrontMode: pickEnum(p.duoFrontMode, VALID_DUO_FRONT_MODES, defaults.duoFrontMode ?? "speaker"),
+    randomCharacter: typeof p.randomCharacter === "boolean" ? p.randomCharacter : (defaults.randomCharacter ?? false),
+    randomRoom: typeof p.randomRoom === "boolean" ? p.randomRoom : (defaults.randomRoom ?? false),
+    characterScale,
+    characterFraming: p.characterFraming === "height" ? "height" : "full",
     roomId: pickEnum(p.roomId, VALID_ROOMS, defaults.roomId),
     audioEnabled: false,
     voiceVolume:
       typeof p.voiceVolume === "number" && Number.isFinite(p.voiceVolume)
         ? Math.max(0, Math.min(100, Math.round(p.voiceVolume)))
         : defaults.voiceVolume,
+    bgmEnabled: typeof p.bgmEnabled === "boolean" ? p.bgmEnabled : (defaults.bgmEnabled ?? true),
+    bgmVolume:
+      typeof p.bgmVolume === "number" && Number.isFinite(p.bgmVolume)
+        ? Math.max(0, Math.min(100, Math.round(p.bgmVolume)))
+        : (defaults.bgmVolume ?? 35),
+    bgmTrack: pickEnum(p.bgmTrack, VALID_BGM_SELECTIONS, defaults.bgmTrack ?? "auto"),
     seasonFx: typeof p.seasonFx === "boolean" ? p.seasonFx : defaults.seasonFx,
     postureSway: typeof p.postureSway === "boolean" ? p.postureSway : false,
     touchVfx: pickEnum(p.touchVfx, VALID_VFX, defaults.touchVfx),
     touchSfx: typeof p.touchSfx === "boolean" ? p.touchSfx : true,
+    idleSpeech: typeof p.idleSpeech === "boolean" ? p.idleSpeech : true,
     dialogueStyle: pickEnum(rawDialogueStyle, VALID_DIALOGUES, defaults.dialogueStyle),
     themeHarmony: pickEnum(p.themeHarmony, VALID_HARMONIES, defaults.themeHarmony),
     weatherMode: pickEnum(p.weatherMode, VALID_WEATHER_MODES, defaults.weatherMode),
@@ -179,6 +239,12 @@ export function migratePersistedState(raw: unknown): PersistedArcanaState {
   };
 }
 
+function pickRandomItem<T>(list: readonly T[], exclude?: (item: T) => boolean): T {
+  const pool = exclude ? list.filter((item) => !exclude(item)) : list;
+  const src = pool.length > 0 ? pool : list;
+  return src[Math.floor(Math.random() * src.length)];
+}
+
 function readInitialPersisted(): PersistedArcanaState {
   const defaults = createDefaultPersistedState();
   if (typeof window === "undefined") return defaults;
@@ -186,7 +252,22 @@ function readInitialPersisted(): PersistedArcanaState {
     const raw =
       window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return defaults;
-    return migratePersistedState(JSON.parse(raw));
+    const migrated = migratePersistedState(JSON.parse(raw));
+    if (migrated.randomRoom) {
+      migrated.roomId = pickRandomItem(ROOMS).id;
+    }
+    if (migrated.randomCharacter) {
+      if ((migrated.activeChars?.length ?? 1) === 2) {
+        const pickedConv = pickRandomItem(CANONICAL_DUO_CONVERSATIONS);
+        migrated.activeChars = [pickedConv.pair[0], pickedConv.pair[1]];
+        migrated.charId = pickedConv.pair[0];
+      } else {
+        const nextId = pickRandomItem(CHARACTER_ORDER);
+        migrated.activeChars = [nextId];
+        migrated.charId = nextId;
+      }
+    }
+    return migrated;
   } catch {
     return defaults;
   }
@@ -207,13 +288,23 @@ function extractPersisted(s: ArcanaStore): PersistedArcanaState {
     version: s.version,
     lang: s.lang,
     charId: s.charId,
+    activeChars: s.activeChars,
+    duoFrontMode: s.duoFrontMode,
+    randomCharacter: s.randomCharacter,
+    randomRoom: s.randomRoom,
+    characterScale: s.characterScale,
+    characterFraming: s.characterFraming,
     roomId: s.roomId,
     audioEnabled: s.audioEnabled,
     voiceVolume: s.voiceVolume,
+    bgmEnabled: s.bgmEnabled,
+    bgmVolume: s.bgmVolume,
+    bgmTrack: s.bgmTrack,
     seasonFx: s.seasonFx,
     postureSway: s.postureSway,
     touchVfx: s.touchVfx,
     touchSfx: s.touchSfx,
+    idleSpeech: s.idleSpeech,
     dialogueStyle: s.dialogueStyle,
     themeHarmony: s.themeHarmony,
     weatherMode: s.weatherMode,
@@ -242,6 +333,22 @@ function formatNowTime(lang: LangCode): string {
 }
 
 export interface ArcanaStore extends PersistedArcanaState {
+  activeChars: CharacterId[];
+  stageDuoMode: boolean;
+  duoFrontMode: DuoFrontMode;
+  activeSpeakerId: CharacterId;
+  secondaryPosture: PostureId;
+  duoScriptIdx: number;
+  duoTurnIdx: number;
+  duoAutoPlaying: boolean;
+  pendingDuoStart: boolean;
+  randomCharacter: boolean;
+  randomRoom: boolean;
+  characterScale: number;
+  characterFraming: CharacterFraming;
+  bgmEnabled: boolean;
+  bgmVolume: number;
+  bgmTrack: BgmSelection;
   activeSheet: SheetId;
   seasonTab: SeasonTab;
   rescueOpen: boolean;
@@ -266,24 +373,40 @@ export interface ArcanaStore extends PersistedArcanaState {
   clearCaptureDraft: () => void;
   setRescueOpen: (open: boolean) => void;
   setLang: (lang: LangCode) => void;
+  setStageCharCount: (count: 1 | 2) => void;
+  setDuoFrontMode: (mode: DuoFrontMode) => void;
+  focusStageCharacter: (charId: CharacterId) => void;
+  unselectStageCharacter: (charId: CharacterId) => void;
   selectCharacter: (charId: CharacterId) => void;
+  rollRandomCharacter: () => void;
   selectRoom: (roomId: RoomId) => void;
+  rollRandomRoom: () => void;
+  setCharacterScale: (scale: number) => void;
+  setCharacterFraming: (framing: CharacterFraming) => void;
   previewExpression: (posture: Exclude<PostureId, "blink">) => void;
   setAudioEnabled: (enabled: boolean) => void;
   toggleAudio: () => void;
   setVoiceVolume: (vol: number) => void;
+  setBgmEnabled: (enabled: boolean) => void;
+  setBgmVolume: (vol: number) => void;
+  setBgmTrack: (track: BgmSelection) => void;
+  syncBgmPlayback: (hidden?: boolean) => void;
   setSeasonFx: (enabled: boolean) => void;
   setPostureSway: (enabled: boolean) => void;
   setTouchVfx: (style: TouchVfxStyle) => void;
   setTouchSfx: (enabled: boolean) => void;
+  setIdleSpeech: (enabled: boolean) => void;
   setDialogueStyle: (style: DialogueStyle) => void;
   setThemeHarmony: (harmony: ThemeHarmony) => void;
   setWeatherMode: (mode: WeatherMode) => void;
   setWeatherManual: (condition: WeatherCondition) => void;
   setWeatherLive: (snapshot: LiveWeatherSnapshot) => void;
-  setPosture: (posture: PostureId, holdMs?: number) => void;
+  setPosture: (posture: PostureId, holdMs?: number, slot?: "primary" | "secondary") => void;
   cycleDialogue: () => void;
-  interactWithCharacter: (zone: TouchZone) => "blush" | "sparkle" | "anger" | "calm";
+  startDuoAutoPlay: () => void;
+  advanceDuoDialogue: () => void;
+  speakUnprompted: () => void;
+  interactWithCharacter: (zone: TouchZone, targetCharId?: CharacterId) => "blush" | "sparkle" | "anger" | "calm";
   replayCurrentVoice: () => void;
   replayLogEntry: (entry: DialogueLogEntry) => void;
   setFilterDur: (dur: FilterDuration) => void;
@@ -332,19 +455,56 @@ export interface ArcanaStore extends PersistedArcanaState {
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let postureTimer: ReturnType<typeof setTimeout> | null = null;
+let secondaryPostureTimer: ReturnType<typeof setTimeout> | null = null;
 let loaderTimer: ReturnType<typeof setTimeout> | null = null;
+let duoAutoTimer: ReturnType<typeof setTimeout> | null = null;
+let duoPlayToken = 0;
+
+function stopDuoPlayback(): void {
+  if (duoAutoTimer) {
+    clearTimeout(duoAutoTimer);
+    duoAutoTimer = null;
+  }
+  duoPlayToken += 1;
+}
+
+function estimateTurnReadMs(text: string): number {
+  return Math.max(2200, Math.min(4400, 1300 + Array.from(text).length * 95));
+}
+
+function turnToVoiceLine(turn: { posture: Exclude<PostureId, "blink">; audio: string; text: LocalizedText }): VoiceLine {
+  return {
+    posture: turn.posture,
+    category: "idle",
+    audio: turn.audio,
+    text: turn.text
+  };
+}
 
 const initial = readInitialPersisted();
-const initialChar = CHARACTERS[initial.charId] ?? CHARACTERS.hiro;
-const initialLine = initialChar.lines[initial.lineIdx % initialChar.lines.length] ?? initialChar.lines[0];
+const initialActiveChars: CharacterId[] =
+  initial.activeChars && initial.activeChars.length > 0 ? initial.activeChars : [initial.charId];
+const initialChar = CHARACTERS[initialActiveChars[0]] ?? CHARACTERS.hiro;
+const initialIsDuo = initialActiveChars.length === 2;
+const initialDuoTurn = initialIsDuo
+  ? getConversationsForPair(initialActiveChars[0], initialActiveChars[1])[0]?.turns[0]
+  : null;
+const initialSpeakerId: CharacterId = initialDuoTurn ? initialDuoTurn.speaker : initialActiveChars[0];
+const initialLine: VoiceLine = initialDuoTurn
+  ? turnToVoiceLine(initialDuoTurn)
+  : (initialChar.lines[initial.lineIdx % initialChar.lines.length] ?? initialChar.lines[0]);
+const initialPrimaryPosture: PostureId =
+  initialIsDuo && initialSpeakerId !== initialActiveChars[0] ? "default" : initialLine.posture;
+const initialSecondaryPosture: PostureId =
+  initialIsDuo && initialSpeakerId === initialActiveChars[1] ? initialLine.posture : "default";
 const initialLog: DialogueLogEntry[] =
   initial.dialogueHistory && initial.dialogueHistory.length > 0
     ? initial.dialogueHistory
     : [
         {
           id: "dl_init",
-          charId: initial.charId,
-          speaker: initialChar.name,
+          charId: initialSpeakerId,
+          speaker: CHARACTERS[initialSpeakerId].name,
           text: initialLine.text,
           audio: initialLine.audio,
           posture: initialLine.posture,
@@ -394,18 +554,112 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     line: VoiceLine,
     category: ReactionCategory,
     allowAudio: boolean,
-    holdMs = 4200
+    holdMs = 4200,
+    speakerId?: CharacterId
   ) => {
     const s = get();
-    const nextHistory = pushLogEntry(s.charId, line);
+    const resolvedSpeaker = speakerId ?? s.charId;
+    const slot: "primary" | "secondary" =
+      s.activeChars.length === 2 && s.activeChars[1] === resolvedSpeaker ? "secondary" : "primary";
+    const nextHistory = pushLogEntry(resolvedSpeaker, line);
     persist({
+      activeSpeakerId: resolvedSpeaker,
       activeLine: line,
       activeCategory: category,
       dialogueNonce: s.dialogueNonce + 1,
       dialogueHistory: nextHistory
     });
-    get().setPosture(line.posture, line.posture === "default" ? 0 : holdMs);
+    get().setPosture(line.posture, line.posture === "default" ? 0 : holdMs, slot);
     if (allowAudio && line.audio) {
+      soundEngine.playVoice(line.audio, s.audioEnabled, s.voiceVolume, false);
+    }
+  };
+
+  const syncBgmState = (hidden = false) => {
+    const s = get();
+    soundEngine.syncBgm(
+      resolveBgmUrl(s.bgmTrack, s.roomId),
+      !hidden && s.audioEnabled && s.bgmEnabled,
+      s.bgmVolume
+    );
+  };
+
+  const primeDuoScript = (
+    pair: CharacterId[],
+    scriptIdx: number,
+    turnIdx: number,
+    allowAudio: boolean,
+    autoContinue = false
+  ) => {
+    stopDuoPlayback();
+    const scripts = getConversationsForPair(pair[0], pair[1]);
+    const safeScriptIdx = ((scriptIdx % scripts.length) + scripts.length) % scripts.length;
+    const script = scripts[safeScriptIdx];
+    const safeTurnIdx = ((turnIdx % script.turns.length) + script.turns.length) % script.turns.length;
+    const turn = script.turns[safeTurnIdx];
+    const line = turnToVoiceLine(turn);
+    const speakerIsSecondary = pair[1] === turn.speaker;
+    if (postureTimer) clearTimeout(postureTimer);
+    if (secondaryPostureTimer) clearTimeout(secondaryPostureTimer);
+    const nextHistory = pushLogEntry(turn.speaker, line);
+    const s = get();
+    const inLobby = s.activeSheet === null && !s.rescueOpen;
+    const hasNextTurn = safeTurnIdx + 1 < script.turns.length;
+    const shouldAutoPlay = autoContinue && inLobby && hasNextTurn;
+    const shouldPend = autoContinue && !inLobby;
+
+    persist({
+      activeChars: pair,
+      charId: pair[0],
+      activeSpeakerId: turn.speaker,
+      duoScriptIdx: safeScriptIdx,
+      duoTurnIdx: safeTurnIdx,
+      duoAutoPlaying: shouldAutoPlay,
+      pendingDuoStart: shouldPend,
+      posture: speakerIsSecondary ? "default" : turn.posture,
+      secondaryPosture: speakerIsSecondary ? turn.posture : "default",
+      activeLine: line,
+      activeCategory: "idle",
+      dialogueNonce: s.dialogueNonce + 1,
+      dialogueHistory: nextHistory
+    });
+
+    if (shouldPend) {
+      soundEngine.stopVoice();
+      return;
+    }
+
+    if (shouldAutoPlay) {
+      const token = duoPlayToken;
+      const scheduleNext = (delayMs: number) => {
+        if (token !== duoPlayToken) return;
+        if (duoAutoTimer) clearTimeout(duoAutoTimer);
+        duoAutoTimer = setTimeout(() => {
+          duoAutoTimer = null;
+          if (token !== duoPlayToken) return;
+          const cur = get();
+          if (cur.activeChars.length === 2 && cur.activeSheet === null && !cur.rescueOpen) {
+            primeDuoScript(cur.activeChars, safeScriptIdx, safeTurnIdx + 1, true, true);
+          } else {
+            set({ duoAutoPlaying: false });
+          }
+        }, delayMs);
+      };
+
+      const readMs = estimateTurnReadMs(line.text[s.lang]);
+      if (allowAudio && s.audioEnabled && line.audio) {
+        soundEngine.playVoice(line.audio, true, s.voiceVolume, false, () => scheduleNext(650));
+        scheduleNext(Math.max(4800, readMs + 2600));
+      } else {
+        if (allowAudio && line.audio) {
+          soundEngine.playVoice(line.audio, s.audioEnabled, s.voiceVolume, false);
+        }
+        scheduleNext(readMs);
+      }
+      return;
+    }
+
+    if (allowAudio && inLobby && line.audio) {
       soundEngine.playVoice(line.audio, s.audioEnabled, s.voiceVolume, false);
     }
   };
@@ -416,15 +670,31 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     const safeIdx = ((lineIdx % char.lines.length) + char.lines.length) % char.lines.length;
     const line = char.lines[safeIdx];
     persist({ lineIdx: safeIdx });
-    speakCustomLine(line, "idle", allowAudio, 3600);
+    speakCustomLine(line, "idle", allowAudio, 3600, s.charId);
   };
 
   return {
     ...initial,
+    activeChars: initialActiveChars,
+    stageDuoMode: initialActiveChars.length === 2,
+    duoFrontMode: initial.duoFrontMode ?? "speaker",
+    activeSpeakerId: initialSpeakerId,
+    secondaryPosture: initialSecondaryPosture,
+    duoScriptIdx: 0,
+    duoTurnIdx: 0,
+    duoAutoPlaying: false,
+    pendingDuoStart: false,
+    randomCharacter: Boolean(initial.randomCharacter),
+    randomRoom: Boolean(initial.randomRoom),
+    characterScale: initial.characterScale ?? 100,
+    characterFraming: initial.characterFraming ?? "full",
+    bgmEnabled: initial.bgmEnabled ?? true,
+    bgmVolume: initial.bgmVolume ?? 35,
+    bgmTrack: initial.bgmTrack ?? "auto",
     activeSheet: null,
     seasonTab: "dates",
     rescueOpen: false,
-    posture: initialLine.posture,
+    posture: initialPrimaryPosture,
     activeLine: initialLine,
     activeCategory: "idle",
     dialogueNonce: 1,
@@ -472,10 +742,12 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         return;
       }
       soundEngine.playSfx("page", s.audioEnabled, s.voiceVolume);
+      stopDuoPlayback();
       set({
         activeSheet: sheet,
         seasonTab: seasonTab ?? s.seasonTab,
-        rescueOpen: false
+        rescueOpen: false,
+        duoAutoPlaying: false
       });
     },
 
@@ -486,7 +758,18 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     },
 
     closeSheets: () => {
-      set({ activeSheet: null, captureDraftTitle: "", captureDraftUrl: "" });
+      const s = get();
+      if (s.activeChars.length === 2 && s.pendingDuoStart && !s.rescueOpen) {
+        set({ activeSheet: null, captureDraftTitle: "", captureDraftUrl: "", pendingDuoStart: false });
+        primeDuoScript(s.activeChars, s.duoScriptIdx, 0, true, true);
+        return;
+      }
+      set({
+        activeSheet: null,
+        captureDraftTitle: "",
+        captureDraftUrl: "",
+        stageDuoMode: s.activeChars.length === 2 ? s.stageDuoMode : false
+      });
     },
 
     clearCaptureDraft: () => {
@@ -496,7 +779,14 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     setRescueOpen: (open) => {
       const s = get();
       soundEngine.playSfx(open ? "card_paper" : "page", s.audioEnabled, s.voiceVolume);
-      set({ rescueOpen: open, activeSheet: open ? null : s.activeSheet });
+      if (open) {
+        stopDuoPlayback();
+      }
+      set({
+        rescueOpen: open,
+        activeSheet: open ? null : s.activeSheet,
+        duoAutoPlaying: open ? false : s.duoAutoPlaying
+      });
     },
 
     setLang: (lang) => {
@@ -506,14 +796,133 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       persist({ lang });
     },
 
+    setStageCharCount: (count) => {
+      const s = get();
+      if (count === 1) {
+        stopDuoPlayback();
+        if (s.activeChars.length === 1) {
+          set({ stageDuoMode: false, pendingDuoStart: false, duoAutoPlaying: false });
+          return;
+        }
+        triggerLoader();
+        soundEngine.playSfx("decision", s.audioEnabled, s.voiceVolume);
+        const primary = s.activeChars.includes(s.activeSpeakerId) ? s.activeSpeakerId : s.charId;
+        const ch = CHARACTERS[primary];
+        const first = ch.lines[0];
+        if (secondaryPostureTimer) clearTimeout(secondaryPostureTimer);
+        persist({
+          activeChars: [primary],
+          charId: primary,
+          activeSpeakerId: primary,
+          secondaryPosture: "default",
+          duoScriptIdx: 0,
+          duoTurnIdx: 0,
+          duoAutoPlaying: false,
+          pendingDuoStart: false,
+          stageDuoMode: false,
+          lineIdx: 0
+        });
+        set({
+          reactionState: {
+            pokeTimestamps: [],
+            lastLineText: first.text[s.lang],
+            patCount: 0,
+            idleTurn: 0
+          }
+        });
+        speakCustomLine(first, "idle", s.activeSheet === null, 3000, primary);
+        return;
+      }
+
+      if (s.activeChars.length === 2) {
+        set({ stageDuoMode: true });
+        return;
+      }
+      triggerLoader();
+      soundEngine.playSfx("decision", s.audioEnabled, s.voiceVolume);
+      set({ stageDuoMode: true });
+      const partner = getPreferredPartner(s.charId);
+      const nextPair: CharacterId[] = [s.charId, partner];
+      primeDuoScript(nextPair, 0, 0, s.activeSheet === null, true);
+    },
+
+    setDuoFrontMode: (mode) => {
+      const s = get();
+      if (s.duoFrontMode === mode) return;
+      soundEngine.playSfx("page", s.audioEnabled, s.voiceVolume);
+      persist({ duoFrontMode: mode });
+    },
+
+    focusStageCharacter: (charId) => {
+      const s = get();
+      if (!s.activeChars.includes(charId) || s.activeSpeakerId === charId) return;
+      soundEngine.playSfx("page", s.audioEnabled, s.voiceVolume);
+      set({ activeSpeakerId: charId });
+    },
+
+    unselectStageCharacter: (charId) => {
+      const s = get();
+      if (s.activeChars.length < 2 || !s.activeChars.includes(charId)) return;
+      const remaining = s.activeChars.find((id) => id !== charId);
+      if (!remaining) return;
+      stopDuoPlayback();
+      soundEngine.stopVoice();
+      soundEngine.playSfx("page", s.audioEnabled, s.voiceVolume);
+      if (postureTimer) clearTimeout(postureTimer);
+      if (secondaryPostureTimer) clearTimeout(secondaryPostureTimer);
+      const ch = CHARACTERS[remaining];
+      const first = ch.lines[0];
+      persist({
+        activeChars: [remaining],
+        charId: remaining,
+        activeSpeakerId: remaining,
+        secondaryPosture: "default",
+        duoScriptIdx: 0,
+        duoTurnIdx: 0,
+        duoAutoPlaying: false,
+        pendingDuoStart: false,
+        stageDuoMode: true,
+        lineIdx: 0,
+        activeLine: first,
+        activeCategory: "idle",
+        posture: first.posture,
+        dialogueNonce: s.dialogueNonce + 1
+      });
+    },
+
     selectCharacter: (charId) => {
       const s = get();
-      if (s.charId === charId) return;
+      if (s.stageDuoMode) {
+        if (s.activeChars.includes(charId)) {
+          if (s.activeChars.length === 2) {
+            get().unselectStageCharacter(charId);
+          } else {
+            get().focusStageCharacter(charId);
+          }
+          return;
+        }
+        triggerLoader();
+        soundEngine.playSfx("decision", s.audioEnabled, s.voiceVolume);
+        const nextPair: CharacterId[] = [s.activeChars[0], charId];
+        persist({ randomCharacter: false });
+        primeDuoScript(nextPair, 0, 0, s.activeSheet === null, true);
+        if (s.activeSheet !== null) {
+          set({ activeSpeakerId: charId });
+        }
+        return;
+      }
+
+      if (s.charId === charId) {
+        if (s.randomCharacter) {
+          persist({ randomCharacter: false });
+        }
+        return;
+      }
       triggerLoader();
       soundEngine.playSfx("decision", s.audioEnabled, s.voiceVolume);
       const ch = CHARACTERS[charId];
       const first = ch.lines[0];
-      persist({ charId, lineIdx: 0 });
+      persist({ charId, activeChars: [charId], activeSpeakerId: charId, randomCharacter: false, lineIdx: 0 });
       set({
         reactionState: {
           pokeTimestamps: [],
@@ -522,21 +931,83 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
           idleTurn: 0
         }
       });
-      speakCustomLine(first, "idle", true, 3000);
+      speakCustomLine(first, "idle", s.activeSheet === null, 3000, charId);
+    },
+
+    rollRandomCharacter: () => {
+      const s = get();
+      triggerLoader();
+      soundEngine.playSfx("card_flip", s.audioEnabled, s.voiceVolume);
+      if (s.stageDuoMode) {
+        const curKey = s.activeChars.length === 2 ? pairKey(s.activeChars[0], s.activeChars[1]) : "";
+        const pickedConv = pickRandomItem(
+          CANONICAL_DUO_CONVERSATIONS,
+          curKey ? (conv) => pairKey(conv.pair[0], conv.pair[1]) === curKey : undefined
+        );
+        const nextPair: CharacterId[] = [pickedConv.pair[0], pickedConv.pair[1]];
+        const scripts = getConversationsForPair(nextPair[0], nextPair[1]);
+        const scriptIdx = Math.max(0, scripts.findIndex((c) => c.id === pickedConv.id));
+        persist({ randomCharacter: true });
+        primeDuoScript(nextPair, scriptIdx, 0, s.activeSheet === null, true);
+        return;
+      }
+
+      const nextId = pickRandomItem(CHARACTER_ORDER, (id) => id === s.charId);
+      const ch = CHARACTERS[nextId];
+      const first = ch.lines[0];
+      persist({ charId: nextId, activeChars: [nextId], activeSpeakerId: nextId, randomCharacter: true, lineIdx: 0 });
+      set({
+        reactionState: {
+          pokeTimestamps: [],
+          lastLineText: first.text[s.lang],
+          patCount: 0,
+          idleTurn: 0
+        }
+      });
+      speakCustomLine(first, "idle", s.activeSheet === null, 3000, nextId);
     },
 
     selectRoom: (roomId) => {
       const s = get();
-      if (s.roomId === roomId) return;
+      if (s.roomId === roomId) {
+        if (s.randomRoom) {
+          persist({ randomRoom: false });
+        }
+        return;
+      }
       triggerLoader();
       soundEngine.playSfx("page", s.audioEnabled, s.voiceVolume);
-      persist({ roomId });
+      persist({ roomId, randomRoom: false });
+      syncBgmState(typeof document !== "undefined" ? document.hidden : false);
+    },
+
+    rollRandomRoom: () => {
+      const s = get();
+      const next = pickRandomItem(ROOMS, (rm) => rm.id === s.roomId);
+      triggerLoader();
+      soundEngine.playSfx("card_flip", s.audioEnabled, s.voiceVolume);
+      persist({ roomId: next.id, randomRoom: true });
+      syncBgmState(typeof document !== "undefined" ? document.hidden : false);
+    },
+
+    setCharacterScale: (scale) => {
+      if (!Number.isFinite(scale)) return;
+      const clamped = Math.max(70, Math.min(130, Math.round(scale)));
+      persist({ characterScale: clamped });
+    },
+
+    setCharacterFraming: (framing) => {
+      const s = get();
+      if (s.characterFraming === framing) return;
+      soundEngine.playSfx("touch_soft", s.audioEnabled && s.touchSfx, s.voiceVolume);
+      persist({ characterFraming: framing });
     },
 
     previewExpression: (posture) => {
       const s = get();
       soundEngine.playSfx("touch_soft", s.audioEnabled && s.touchSfx, s.voiceVolume);
-      const ch = CHARACTERS[s.charId];
+      const targetId = s.activeChars.includes(s.activeSpeakerId) ? s.activeSpeakerId : s.charId;
+      const ch = CHARACTERS[targetId];
       let picked: VoiceLine;
       let category: ReactionCategory = "idle";
       if (posture === "default") {
@@ -555,13 +1026,14 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         const pool = ch.reactionLines[category];
         picked = pool[0] ? { ...pool[0], posture } : { posture, audio: ch.lines[0].audio, text: ch.lines[0].text };
       }
-      speakCustomLine(picked, category, true, posture === "default" ? 0 : 9000);
+      speakCustomLine(picked, category, true, posture === "default" ? 0 : 9000, targetId);
     },
 
     setAudioEnabled: (enabled) => {
       const s = get();
       if (s.audioEnabled === enabled) return;
       persist({ audioEnabled: enabled });
+      syncBgmState(typeof document !== "undefined" ? document.hidden : false);
       if (enabled) {
         get().showToast(COPY[s.lang].toastAudioOn);
         soundEngine.playVoice(s.activeLine.audio, true, s.voiceVolume, true);
@@ -578,6 +1050,33 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     setVoiceVolume: (vol) => {
       const clamped = Math.max(0, Math.min(100, Math.round(vol)));
       persist({ voiceVolume: clamped });
+    },
+
+    setBgmEnabled: (enabled) => {
+      const s = get();
+      if (s.bgmEnabled === enabled) return;
+      soundEngine.playSfx("notice", s.audioEnabled, s.voiceVolume);
+      persist({ bgmEnabled: enabled });
+      syncBgmState(typeof document !== "undefined" ? document.hidden : false);
+    },
+
+    setBgmVolume: (vol) => {
+      if (!Number.isFinite(vol)) return;
+      const clamped = Math.max(0, Math.min(100, Math.round(vol)));
+      persist({ bgmVolume: clamped });
+      syncBgmState(typeof document !== "undefined" ? document.hidden : false);
+    },
+
+    setBgmTrack: (bgmTrack) => {
+      const s = get();
+      if (s.bgmTrack === bgmTrack) return;
+      soundEngine.playSfx("page", s.audioEnabled, s.voiceVolume);
+      persist({ bgmTrack });
+      syncBgmState(typeof document !== "undefined" ? document.hidden : false);
+    },
+
+    syncBgmPlayback: (hidden = false) => {
+      syncBgmState(hidden);
     },
 
     setSeasonFx: (enabled) => {
@@ -606,6 +1105,13 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       if (touchSfx && s.audioEnabled) {
         soundEngine.playSfx("touch_soft", true, s.voiceVolume);
       }
+    },
+
+    setIdleSpeech: (idleSpeech) => {
+      const s = get();
+      if (s.idleSpeech === idleSpeech) return;
+      soundEngine.playSfx("notice", s.audioEnabled, s.voiceVolume);
+      persist({ idleSpeech });
     },
 
     setDialogueStyle: (dialogueStyle) => {
@@ -649,7 +1155,15 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       get().showToast(COPY[s.lang].weatherFetchOk(weatherLive.city, weatherLive.tempC));
     },
 
-    setPosture: (posture, holdMs = 0) => {
+    setPosture: (posture, holdMs = 0, slot = "primary") => {
+      if (slot === "secondary") {
+        set({ secondaryPosture: posture });
+        if (secondaryPostureTimer) clearTimeout(secondaryPostureTimer);
+        if (holdMs > 0 && posture !== "default") {
+          secondaryPostureTimer = setTimeout(() => set({ secondaryPosture: "default" }), holdMs);
+        }
+        return;
+      }
       set({ posture });
       if (postureTimer) clearTimeout(postureTimer);
       if (holdMs > 0 && posture !== "default") {
@@ -658,12 +1172,95 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     },
 
     cycleDialogue: () => {
-      get().interactWithCharacter("body");
+      const s = get();
+      if (s.activeChars.length === 2) {
+        get().advanceDuoDialogue();
+      } else {
+        get().interactWithCharacter("body");
+      }
     },
 
-    interactWithCharacter: (zone) => {
+    startDuoAutoPlay: () => {
       const s = get();
-      const ch = CHARACTERS[s.charId];
+      if (s.activeChars.length !== 2 || s.activeSheet !== null || s.rescueOpen) return;
+      primeDuoScript(s.activeChars, s.duoScriptIdx, s.duoTurnIdx, true, true);
+    },
+
+    advanceDuoDialogue: () => {
+      const s = get();
+      if (s.activeChars.length < 2) {
+        get().interactWithCharacter("body");
+        return;
+      }
+      const scripts = getConversationsForPair(s.activeChars[0], s.activeChars[1]);
+      const curScriptIdx = s.duoScriptIdx % scripts.length;
+      const curScript = scripts[curScriptIdx];
+      let nextScriptIdx = curScriptIdx;
+      let nextTurnIdx = s.duoTurnIdx + 1;
+      if (nextTurnIdx >= curScript.turns.length) {
+        nextScriptIdx = (curScriptIdx + 1) % scripts.length;
+        nextTurnIdx = 0;
+      }
+      soundEngine.playSfx("page", s.audioEnabled && s.touchSfx, s.voiceVolume);
+      primeDuoScript(s.activeChars, nextScriptIdx, nextTurnIdx, true, true);
+    },
+
+    speakUnprompted: () => {
+      const s = get();
+      if (!s.idleSpeech || s.activeSheet !== null || s.rescueOpen) return;
+      if (s.activeTimer?.running) return;
+      if (s.activeChars.length === 2) {
+        if (s.duoAutoPlaying) return;
+        const scripts = getConversationsForPair(s.activeChars[0], s.activeChars[1]);
+        const curScriptIdx = s.duoScriptIdx % scripts.length;
+        const atEnd = s.duoTurnIdx + 1 >= scripts[curScriptIdx].turns.length;
+        primeDuoScript(
+          s.activeChars,
+          atEnd ? (curScriptIdx + 1) % scripts.length : curScriptIdx,
+          atEnd ? 0 : s.duoTurnIdx + 1,
+          true,
+          true
+        );
+        return;
+      }
+      const now = new Date();
+      const eff = resolveEffectiveWeather(s.weatherMode, s.weatherManual, s.weatherLive, now);
+      const festive = isTodayFestival(s.customDates, now);
+      const dayKey = now.toDateString();
+      const greetsFestival = festive && festivalGreetedDay !== dayKey;
+      if (greetsFestival) festivalGreetedDay = dayKey;
+      const outcome = resolveAmbientLine(
+        CHARACTERS[s.charId],
+        s.reactionState,
+        eff.condition,
+        now.getHours(),
+        s.lang,
+        festive,
+        STORY_LINES[s.charId],
+        greetsFestival ? 0 : Math.random(),
+        Math.random()
+      );
+      set({ reactionState: outcome.nextState });
+      speakCustomLine(outcome.line, outcome.category, true, 4200, s.charId);
+    },
+
+    interactWithCharacter: (zone, targetCharId) => {
+      const s = get();
+      if (s.activeChars.length === 2 && zone === "body") {
+        get().advanceDuoDialogue();
+        return "sparkle";
+      }
+      if (s.activeChars.length === 2) {
+        stopDuoPlayback();
+        set({ duoAutoPlaying: false });
+      }
+      const targetId =
+        targetCharId && s.activeChars.includes(targetCharId)
+          ? targetCharId
+          : s.activeChars.length === 2 && s.activeChars.includes(s.activeSpeakerId)
+            ? s.activeSpeakerId
+            : s.charId;
+      const ch = CHARACTERS[targetId];
       const now = new Date();
       const eff = resolveEffectiveWeather(s.weatherMode, s.weatherManual, s.weatherLive, now);
       const outcome = resolveReaction(
@@ -674,11 +1271,12 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         now.getTime(),
         now.getHours(),
         s.lang,
-        isTodayFestival(s.customDates, now)
+        isTodayFestival(s.customDates, now),
+        STORY_LINES[targetId]
       );
       set({ reactionState: outcome.nextState });
       soundEngine.playSfx(outcome.sfx, s.audioEnabled && s.touchSfx, s.voiceVolume);
-      speakCustomLine(outcome.line, outcome.category, true, outcome.category === "poke_angry" ? 4500 : 3800);
+      speakCustomLine(outcome.line, outcome.category, true, outcome.category === "poke_angry" ? 4500 : 3800, targetId);
       return outcome.moodBurst;
     },
 
@@ -1132,7 +1730,9 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
 
     resetDemoData: () => {
       const s = get();
+      stopDuoPlayback();
       if (postureTimer) clearTimeout(postureTimer);
+      if (secondaryPostureTimer) clearTimeout(secondaryPostureTimer);
       const fresh = createDefaultPersistedState();
       const ch = CHARACTERS[fresh.charId];
       const firstLine = ch.lines[0];
@@ -1157,6 +1757,14 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         true
       );
       set({
+        activeChars: fresh.activeChars ?? [fresh.charId],
+        stageDuoMode: false,
+        activeSpeakerId: fresh.charId,
+        secondaryPosture: "default",
+        duoScriptIdx: 0,
+        duoTurnIdx: 0,
+        duoAutoPlaying: false,
+        pendingDuoStart: false,
         activeLine: firstLine,
         activeCategory: "idle",
         dialogueNonce: s.dialogueNonce + 1,
@@ -1171,6 +1779,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         captureDraftTitle: "",
         captureDraftUrl: ""
       });
+      syncBgmState(typeof document !== "undefined" ? document.hidden : false);
       get().showToast(COPY[s.lang].toastReset);
     },
 
@@ -1189,20 +1798,39 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
           return false;
         }
         const migrated = migratePersistedState(parsed);
-        const ch = CHARACTERS[migrated.charId] ?? CHARACTERS.hiro;
-        const firstLine = ch.lines[migrated.lineIdx % ch.lines.length] ?? ch.lines[0];
+        const migratedActive: CharacterId[] =
+          migrated.activeChars && migrated.activeChars.length > 0 ? migrated.activeChars : [migrated.charId];
+        const isDuo = migratedActive.length === 2;
+        const ch = CHARACTERS[migratedActive[0]] ?? CHARACTERS.hiro;
+        const duoTurn0 = isDuo ? getConversationsForPair(migratedActive[0], migratedActive[1])[0]?.turns[0] : null;
+        const speakerId: CharacterId = duoTurn0 ? duoTurn0.speaker : migratedActive[0];
+        const firstLine = duoTurn0
+          ? turnToVoiceLine(duoTurn0)
+          : (ch.lines[migrated.lineIdx % ch.lines.length] ?? ch.lines[0]);
+        if (postureTimer) clearTimeout(postureTimer);
+        if (secondaryPostureTimer) clearTimeout(secondaryPostureTimer);
+        stopDuoPlayback();
         persist(
           {
             ...migrated,
+            activeChars: migratedActive,
+            charId: migratedActive[0],
             audioEnabled: s.audioEnabled
           },
           true
         );
         set({
+          stageDuoMode: isDuo,
+          activeSpeakerId: speakerId,
+          duoScriptIdx: 0,
+          duoTurnIdx: 0,
+          duoAutoPlaying: false,
+          pendingDuoStart: isDuo,
           activeLine: firstLine,
           activeCategory: "idle",
           dialogueNonce: s.dialogueNonce + 1,
-          posture: firstLine.posture,
+          posture: isDuo && speakerId !== migratedActive[0] ? "default" : firstLine.posture,
+          secondaryPosture: isDuo && speakerId === migratedActive[1] ? firstLine.posture : "default",
           activeTimer: migrated.activeTimer ?? null,
           reactionState: {
             pokeTimestamps: [],
@@ -1211,6 +1839,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
             idleTurn: 0
           }
         });
+        syncBgmState(typeof document !== "undefined" ? document.hidden : false);
         get().showToast(COPY[migrated.lang].toastImported);
         return true;
       } catch {

@@ -1,14 +1,15 @@
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from "react";
 import { soundEngine } from "../../audio/soundEngine";
 import { useArcanaStore } from "../../data/store";
 import { resolveEffectiveWeather } from "../../data/weather";
 import { COPY, pickText } from "../../packs/i18n";
-import { CHARACTERS, ROOMS } from "../../packs/manosaba";
-import { resolveHarmonyPalette } from "../../packs/themes";
-import type { DialogueStyle, LangCode, ThemeHarmony, TouchVfxStyle } from "../../packs/types";
-import { TouchVfxCanvas, type TouchVfxHandle } from "../lobby/TouchVfxCanvas";
+import { CHARACTERS, ROOMS, BGM_TRACKS } from "../../packs/manosaba";
+import { getCharacterNameColors, resolveHarmonyPalette, splitManosabaName } from "../../packs/themes";
+import type { BgmSelection, DialogueStyle, LangCode, ThemeHarmony, TouchVfxStyle } from "../../packs/types";
+import { TouchVfxCanvas, type TouchMood, type TouchVfxHandle } from "../lobby/TouchVfxCanvas";
 
 const VFX_OPTIONS: TouchVfxStyle[] = ["petals", "ink_ripple", "starlight", "arcane_seal", "none"];
+const PREVIEW_MOODS: TouchMood[] = ["calm", "blush", "sparkle", "anger"];
 const DIALOGUE_OPTIONS: DialogueStyle[] = ["grimoire", "parchment", "inkstage"];
 const HARMONY_OPTIONS: ThemeHarmony[] = ["auto_room", "auto_character", "auto_weather", "festival_gold"];
 const LANG_OPTIONS: { code: LangCode; label: string }[] = [
@@ -18,12 +19,16 @@ const LANG_OPTIONS: { code: LangCode; label: string }[] = [
 
 export function SettingsSheet() {
   const lang = useArcanaStore((s) => s.lang);
-  const charId = useArcanaStore((s) => s.charId);
+  const activeSpeakerId = useArcanaStore((s) => s.activeSpeakerId);
   const roomId = useArcanaStore((s) => s.roomId);
   const activeSheet = useArcanaStore((s) => s.activeSheet);
   const audioEnabled = useArcanaStore((s) => s.audioEnabled);
   const voiceVolume = useArcanaStore((s) => s.voiceVolume);
+  const bgmEnabled = useArcanaStore((s) => s.bgmEnabled);
+  const bgmVolume = useArcanaStore((s) => s.bgmVolume);
+  const bgmTrack = useArcanaStore((s) => s.bgmTrack);
   const touchSfx = useArcanaStore((s) => s.touchSfx);
+  const idleSpeech = useArcanaStore((s) => s.idleSpeech);
   const seasonFx = useArcanaStore((s) => s.seasonFx);
   const postureSway = useArcanaStore((s) => s.postureSway);
   const touchVfx = useArcanaStore((s) => s.touchVfx);
@@ -38,7 +43,11 @@ export function SettingsSheet() {
   const setLang = useArcanaStore((s) => s.setLang);
   const setAudioEnabled = useArcanaStore((s) => s.setAudioEnabled);
   const setVoiceVolume = useArcanaStore((s) => s.setVoiceVolume);
+  const setBgmEnabled = useArcanaStore((s) => s.setBgmEnabled);
+  const setBgmVolume = useArcanaStore((s) => s.setBgmVolume);
+  const setBgmTrack = useArcanaStore((s) => s.setBgmTrack);
   const setTouchSfx = useArcanaStore((s) => s.setTouchSfx);
+  const setIdleSpeech = useArcanaStore((s) => s.setIdleSpeech);
   const setSeasonFx = useArcanaStore((s) => s.setSeasonFx);
   const setPostureSway = useArcanaStore((s) => s.setPostureSway);
   const setTouchVfx = useArcanaStore((s) => s.setTouchVfx);
@@ -50,18 +59,26 @@ export function SettingsSheet() {
 
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [vfxActive, setVfxActive] = useState(false);
+  const [vfxStatus, setVfxStatus] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previewVfxRef = useRef<TouchVfxHandle | null>(null);
   const ddRef = useRef<HTMLDivElement | null>(null);
   const vfxFadeTimerRef = useRef<number | null>(null);
+  const vfxStatusTimerRef = useRef<number | null>(null);
+  const vfxBoxRef = useRef<HTMLDivElement | null>(null);
+  const vfxMoodIndexRef = useRef(0);
+  const shownVfxRef = useRef<TouchVfxStyle>(touchVfx);
 
   const t = COPY[lang];
   const isOpen = activeSheet === "settings";
   const eff = resolveEffectiveWeather(weatherMode, weatherManual, weatherLive, new Date());
-  const palette = resolveHarmonyPalette(themeHarmony, roomId, charId, eff.condition);
+  const palette = resolveHarmonyPalette(themeHarmony, roomId, activeSpeakerId, eff.condition);
   const room = ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
-  const char = CHARACTERS[charId];
+  const char = CHARACTERS[activeSpeakerId];
   const speakerName = pickText(char.name, lang);
+  const speakerShortName = pickText(char.shortName, lang);
+  const { initial: speakerInitial, rest: speakerRest } = splitManosabaName(speakerName, speakerShortName);
+  const speakerNameColors = getCharacterNameColors(activeSpeakerId);
   const previewLine = pickText(activeLine.text, lang);
   const harmonySourceLabel =
     themeHarmony === "auto_room"
@@ -100,8 +117,26 @@ export function SettingsSheet() {
   useEffect(() => {
     return () => {
       if (vfxFadeTimerRef.current) window.clearTimeout(vfxFadeTimerRef.current);
+      if (vfxStatusTimerRef.current) window.clearTimeout(vfxStatusTimerRef.current);
     };
   }, []);
+
+  const playPreview = (x: number, y: number, mood: TouchMood) => {
+    previewVfxRef.current?.burst(x, y, palette.crimsonSin, mood);
+    setVfxActive(true);
+    if (vfxFadeTimerRef.current) window.clearTimeout(vfxFadeTimerRef.current);
+    vfxFadeTimerRef.current = window.setTimeout(() => setVfxActive(false), touchVfx === "arcane_seal" ? 900 : 680);
+  };
+
+  useEffect(() => {
+    if (shownVfxRef.current === touchVfx) return;
+    shownVfxRef.current = touchVfx;
+    vfxMoodIndexRef.current = 0;
+    setVfxStatus("");
+    const box = vfxBoxRef.current;
+    if (!isOpen || touchVfx === "none" || !box) return;
+    playPreview(box.clientWidth * 0.5, box.clientHeight * 0.5, "calm");
+  }, [touchVfx, isOpen]);
 
   const handleExport = () => {
     const json = exportBackupJson();
@@ -131,10 +166,15 @@ export function SettingsSheet() {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.detail === 0 ? rect.width * 0.5 : e.clientX - rect.left;
     const y = e.detail === 0 ? rect.height * 0.5 : e.clientY - rect.top;
-    previewVfxRef.current?.burst(x, y, palette.crimsonSin, "sparkle");
-    setVfxActive(true);
-    if (vfxFadeTimerRef.current) window.clearTimeout(vfxFadeTimerRef.current);
-    vfxFadeTimerRef.current = window.setTimeout(() => setVfxActive(false), 680);
+    const mood = PREVIEW_MOODS[vfxMoodIndexRef.current % PREVIEW_MOODS.length];
+    vfxMoodIndexRef.current += 1;
+    playPreview(x, y, mood);
+    setVfxStatus("");
+    if (vfxStatusTimerRef.current) window.clearTimeout(vfxStatusTimerRef.current);
+    vfxStatusTimerRef.current = window.setTimeout(
+      () => setVfxStatus(t.vfxPreviewPlayed(t.vfxLabels[touchVfx])),
+      80
+    );
     soundEngine.playSfx(
       touchVfx === "starlight" ? "touch_sparkle" : touchVfx === "arcane_seal" ? "notice" : "touch_soft",
       audioEnabled && touchSfx,
@@ -275,8 +315,15 @@ export function SettingsSheet() {
 
                 <div className="dlg-header">
                   <div className="dlg-speaker-cluster">
-                    <span className="dlg-diamond-seal" />
-                    <span className="dlg-speaker-name">{speakerName}</span>
+                    <span
+                      className="dlg-speaker-name"
+                      style={{ "--speaker-initial-color": speakerNameColors.onDark } as CSSProperties}
+                    >
+                      <span className="dlg-name-crest">
+                        <span className="dlg-name-initial">{speakerInitial}</span>
+                      </span>
+                      <span className="dlg-name-rest">{speakerRest}</span>
+                    </span>
                   </div>
                 </div>
                 <div className="dlg-preview-body">
@@ -317,8 +364,8 @@ export function SettingsSheet() {
         </div>
 
         <div className="opt-row">
-          <span className="opt-label">{t.settingTouchVfx}</span>
-          <div className="weather-chip-grid">
+          <span className="opt-label" id="touchVfxLabel">{t.settingTouchVfx}</span>
+          <div className="weather-chip-grid" role="group" aria-labelledby="touchVfxLabel">
             {VFX_OPTIONS.map((opt) => (
               <button
                 key={opt}
@@ -332,17 +379,21 @@ export function SettingsSheet() {
               </button>
             ))}
           </div>
-          <div className={`vfx-preview-box${vfxActive ? " is-bursting" : ""}`}>
+          <div className={`vfx-preview-box${vfxActive ? " is-bursting" : ""}`} ref={vfxBoxRef}>
             <span className="vfx-inner-rule" aria-hidden="true" />
-            <span className="vfx-reticle" aria-hidden="true" />
-            <button
-              type="button"
-              className="vfx-preview-pad"
-              id="vfxPreviewPad"
-              onClick={handlePreviewTap}
-            >
-              <span className="vfx-preview-hint">{t.vfxPreviewHint}</span>
-            </button>
+            {touchVfx === "none" ? (
+              <p className="vfx-preview-off">{t.vfxPreviewOff}</p>
+            ) : (
+              <button
+                type="button"
+                className="vfx-preview-pad"
+                id="vfxPreviewPad"
+                onClick={handlePreviewTap}
+              >
+                <span className="vfx-reticle" aria-hidden="true" />
+                <span className="vfx-preview-hint">{t.vfxPreviewHint}</span>
+              </button>
+            )}
             <TouchVfxCanvas
               ref={previewVfxRef}
               style={touchVfx}
@@ -350,6 +401,7 @@ export function SettingsSheet() {
               className="vfx-preview-canvas"
             />
           </div>
+          <span className="sr-only" role="status">{vfxStatus}</span>
         </div>
 
         <div className="opt-row opt-row-flex">
@@ -370,6 +422,30 @@ export function SettingsSheet() {
               data-sway-btn="off"
               aria-pressed={!postureSway}
               onClick={() => setPostureSway(false)}
+            >
+              OFF
+            </button>
+          </div>
+        </div>
+
+        <div className="opt-row opt-row-flex">
+          <span className="opt-label">{t.settingIdleSpeech}</span>
+          <div className="mano-toggle" role="group" aria-label={t.settingIdleSpeech}>
+            <button
+              type="button"
+              className="mano-toggle-half"
+              data-idle-speech-btn="on"
+              aria-pressed={idleSpeech}
+              onClick={() => setIdleSpeech(true)}
+            >
+              ON
+            </button>
+            <button
+              type="button"
+              className="mano-toggle-half"
+              data-idle-speech-btn="off"
+              aria-pressed={!idleSpeech}
+              onClick={() => setIdleSpeech(false)}
             >
               OFF
             </button>
@@ -439,6 +515,79 @@ export function SettingsSheet() {
               value={voiceVolume}
               onChange={(e) => setVoiceVolume(Number(e.target.value))}
             />
+          </div>
+        </div>
+
+        <div className="opt-row opt-row-flex">
+          <span className="opt-label">{t.settingBgm}</span>
+          <div className="mano-toggle" role="group" aria-label={t.settingBgm}>
+            <button
+              type="button"
+              className="mano-toggle-half"
+              data-bgm-btn="on"
+              aria-pressed={bgmEnabled}
+              onClick={() => setBgmEnabled(true)}
+            >
+              ON
+            </button>
+            <button
+              type="button"
+              className="mano-toggle-half"
+              data-bgm-btn="off"
+              aria-pressed={!bgmEnabled}
+              onClick={() => setBgmEnabled(false)}
+            >
+              OFF
+            </button>
+          </div>
+        </div>
+
+        <div className="opt-row">
+          <div className="opt-row-flex">
+            <label className="opt-label" htmlFor="bgmVolRange">{t.settingBgmVol}</label>
+            <span className="scroll-meta">{bgmVolume}%</span>
+          </div>
+          <div className="mano-slider-wrap">
+            <div className="mano-slider-track" aria-hidden="true">
+              <div className="mano-slider-fill" style={{ width: `${bgmVolume}%` }} />
+              <div className="mano-slider-knob" style={{ left: `${bgmVolume}%` }} />
+            </div>
+            <input
+              type="range"
+              id="bgmVolRange"
+              className="mano-slider-native"
+              min={0}
+              max={100}
+              value={bgmVolume}
+              onChange={(e) => setBgmVolume(Number(e.target.value))}
+            />
+          </div>
+        </div>
+
+        <div className="opt-row">
+          <span className="opt-label" id="bgmTrackLabel">{t.settingBgmTrack}</span>
+          <div className="weather-chip-grid" role="group" aria-labelledby="bgmTrackLabel">
+            <button
+              type="button"
+              className="ink-tab"
+              data-bgm-track="auto"
+              aria-pressed={bgmTrack === "auto"}
+              onClick={() => setBgmTrack("auto")}
+            >
+              {t.bgmAutoLabel}
+            </button>
+            {BGM_TRACKS.map((track) => (
+              <button
+                key={track.id}
+                type="button"
+                className="ink-tab"
+                data-bgm-track={track.id}
+                aria-pressed={bgmTrack === (track.id as BgmSelection)}
+                onClick={() => setBgmTrack(track.id)}
+              >
+                {pickText(track.name, lang)}
+              </button>
+            ))}
           </div>
         </div>
 

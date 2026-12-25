@@ -48,14 +48,15 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
         globPatterns: ["**/*.{js,css,html,webp,png,svg}"],
+        globIgnores: ["assets/chars/**", "assets/bgs/**"],
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/(audio|fonts)\//,
+            urlPattern: /\/assets\/(chars|bgs|audio|fonts)\//,
             handler: "CacheFirst",
             options: {
               cacheName: "koi-arcana-media",
               expiration: {
-                maxEntries: 320,
+                maxEntries: 520,
                 maxAgeSeconds: 60 * 60 * 24 * 30
               }
             }

@@ -1,7 +1,8 @@
-import { type MouseEvent, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, type MouseEvent, useEffect, useMemo, useState } from "react";
 import { useArcanaStore } from "../../data/store";
 import { COPY, pickText } from "../../packs/i18n";
 import { CHARACTERS } from "../../packs/manosaba";
+import { getCharacterNameColors, splitManosabaName } from "../../packs/themes";
 
 interface Props {
   onAdvance: (clientX: number, clientY: number) => void;
@@ -9,13 +10,13 @@ interface Props {
 
 export function DialogueBox({ onAdvance }: Props) {
   const lang = useArcanaStore((s) => s.lang);
-  const charId = useArcanaStore((s) => s.charId);
+  const activeSpeakerId = useArcanaStore((s) => s.activeSpeakerId);
   const activeLine = useArcanaStore((s) => s.activeLine);
   const dialogueNonce = useArcanaStore((s) => s.dialogueNonce);
   const dialogueStyle = useArcanaStore((s) => s.dialogueStyle);
 
   const t = COPY[lang];
-  const char = CHARACTERS[charId];
+  const char = CHARACTERS[activeSpeakerId];
   const fullText = pickText(activeLine.text, lang);
   const chars = useMemo(() => Array.from(fullText), [fullText]);
 
@@ -51,6 +52,9 @@ export function DialogueBox({ onAdvance }: Props) {
   const isTyping = shownLen < chars.length;
   const displayText = isTyping ? chars.slice(0, shownLen).join("") : fullText;
   const speakerName = pickText(char.name, lang);
+  const shortName = pickText(char.shortName, lang);
+  const { initial, rest } = splitManosabaName(speakerName, shortName);
+  const nameColors = getCharacterNameColors(activeSpeakerId);
 
   const handleMainClick = (e: MouseEvent<HTMLButtonElement>) => {
     if (isTyping) {
@@ -102,8 +106,15 @@ export function DialogueBox({ onAdvance }: Props) {
 
         <div className="dlg-header">
           <div className="dlg-speaker-cluster">
-            <span className="dlg-diamond-seal" aria-hidden="true" />
-            <span className="dlg-speaker-name">{speakerName}</span>
+            <span
+              className="dlg-speaker-name"
+              style={{ "--speaker-initial-color": nameColors.onDark } as CSSProperties}
+            >
+              <span className="dlg-name-crest">
+                <span className="dlg-name-initial">{initial}</span>
+              </span>
+              <span className="dlg-name-rest">{rest}</span>
+            </span>
           </div>
         </div>
 

@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { classifyTouchZone } from "../../data/characterReactions";
 import { useArcanaStore } from "../../data/store";
 import { resolveEffectiveWeather } from "../../data/weather";
 import { COPY, pickText } from "../../packs/i18n";
 import { CHARACTERS, ROOMS } from "../../packs/manosaba";
+import { CHARACTER_STATURE } from "../../packs/stature";
 import { resolveHarmonyPalette } from "../../packs/themes";
-import type { PostureId } from "../../packs/types";
+import type { CharacterId, PostureId } from "../../packs/types";
 import { RescueDrawer } from "../rescue/RescueDrawer";
 import { DialogueBox } from "./DialogueBox";
 import { SeasonCanvas } from "./SeasonCanvas";
+import { resolveTodayFestival } from "../../data/festivals";
+import { useIdleSpeech } from "./useIdleSpeech";
 import { TouchVfxCanvas, type TouchVfxHandle } from "./TouchVfxCanvas";
 
 function formatHudDate(now: Date): string {
@@ -21,63 +24,50 @@ function formatTimerClock(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export function LobbyStage() {
-  const lang = useArcanaStore((s) => s.lang);
-  const charId = useArcanaStore((s) => s.charId);
-  const roomId = useArcanaStore((s) => s.roomId);
-  const themeHarmony = useArcanaStore((s) => s.themeHarmony);
-  const posture = useArcanaStore((s) => s.posture);
-  const postureSway = useArcanaStore((s) => s.postureSway);
-  const touchVfx = useArcanaStore((s) => s.touchVfx);
-  const audioEnabled = useArcanaStore((s) => s.audioEnabled);
-  const seasonFx = useArcanaStore((s) => s.seasonFx);
-  const weatherMode = useArcanaStore((s) => s.weatherMode);
-  const weatherManual = useArcanaStore((s) => s.weatherManual);
-  const weatherLive = useArcanaStore((s) => s.weatherLive);
-  const loadingStage = useArcanaStore((s) => s.loadingStage);
-  const filterDur = useArcanaStore((s) => s.filterDur);
-  const filterCtx = useArcanaStore((s) => s.filterCtx);
-  const rescueOpen = useArcanaStore((s) => s.rescueOpen);
-  const activeSheet = useArcanaStore((s) => s.activeSheet);
-  const activeTimer = useArcanaStore((s) => s.activeTimer);
+interface StageActorProps {
+  charId: CharacterId;
+  slotIndex: 0 | 1;
+  isDuo: boolean;
+  isFront: boolean;
+  posture: PostureId;
+  blinking: boolean;
+  postureSway: boolean;
+  lang: "hk" | "ja";
+  onInteract: (zone: ReturnType<typeof classifyTouchZone>, charId: CharacterId, clientX: number, clientY: number) => void;
+  onTrail: (clientX: number, clientY: number) => void;
+}
 
-  const openSheet = useArcanaStore((s) => s.openSheet);
-  const setRescueOpen = useArcanaStore((s) => s.setRescueOpen);
-  const toggleAudio = useArcanaStore((s) => s.toggleAudio);
-  const interactWithCharacter = useArcanaStore((s) => s.interactWithCharacter);
-  const setPosture = useArcanaStore((s) => s.setPosture);
-
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const syncNow = () => setNow(new Date());
-    const id = window.setInterval(syncNow, 60000);
-    document.addEventListener("visibilitychange", syncNow);
-    return () => {
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", syncNow);
-    };
-  }, []);
-
-  const t = COPY[lang];
+function StageActor({
+  charId,
+  slotIndex,
+  isDuo,
+  isFront,
+  posture,
+  blinking,
+  postureSway,
+  lang,
+  onInteract,
+  onTrail
+}: StageActorProps) {
   const char = CHARACTERS[charId];
-  const room = ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
-  const effWeather = resolveEffectiveWeather(weatherMode, weatherManual, weatherLive, now);
-  const palette = resolveHarmonyPalette(themeHarmony, roomId, charId, effWeather.condition);
+  const effectivePosture: PostureId = blinking && posture === "default" ? "blink" : posture;
+  const frontSrc = char.postureUrl(effectivePosture);
 
-  const [blinking, setBlinking] = useState(false);
-  const [backSrc, setBackSrc] = useState<string>(char.postureUrl(posture === "blink" ? "default" : posture));
+  const [backSrc, setBackSrc] = useState<string>(frontSrc);
   const [fadingBack, setFadingBack] = useState(false);
   const [enteringFront, setEnteringFront] = useState(false);
   const [shifting, setShifting] = useState(false);
 
-  const vfxRef = useRef<TouchVfxHandle | null>(null);
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
-
-  const effectivePosture: PostureId = blinking && posture === "default" ? "blink" : posture;
-  const frontSrc = char.postureUrl(effectivePosture);
   const prevUrlRef = useRef<string>(frontSrc);
   const prevPostureRef = useRef<PostureId>(effectivePosture);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    moved: boolean;
+    trailX: number;
+    trailY: number;
+  } | null>(null);
+  const rubEndedAtRef = useRef<number>(-1000);
 
   useEffect(() => {
     const prevUrl = prevUrlRef.current;
@@ -112,6 +102,176 @@ export function LobbyStage() {
     };
   }, [frontSrc, effectivePosture, postureSway]);
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+      trailX: e.clientX,
+      trailY: e.clientY
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = Math.abs(e.clientX - drag.startX);
+    const dy = Math.abs(e.clientY - drag.startY);
+    if (dx >= 24 && dx > dy * 1.5) {
+      drag.moved = true;
+    }
+    if (drag.moved && Math.hypot(e.clientX - drag.trailX, e.clientY - drag.trailY) >= 16) {
+      drag.trailX = e.clientX;
+      drag.trailY = e.clientY;
+      onTrail(e.clientX, e.clientY);
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag?.moved) return;
+    rubEndedAtRef.current = e.timeStamp;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    onInteract(classifyTouchZone(relY, true), charId, e.clientX, e.clientY);
+  };
+
+  const handlePointerCancel = () => {
+    dragRef.current = null;
+  };
+
+  const handleCharClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    dragRef.current = null;
+    if (e.timeStamp - rubEndedAtRef.current < 400) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const isKeyboard = e.detail === 0;
+    const clientX = isKeyboard ? rect.left + rect.width * 0.5 : e.clientX;
+    const clientY = isKeyboard ? rect.top + rect.height * 0.45 : e.clientY;
+    const relY = isKeyboard ? 0.55 : Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    onInteract(isKeyboard ? "body" : classifyTouchZone(relY, false), charId, clientX, clientY);
+  };
+
+  const charLabel = lang === "hk" ? `與${pickText(char.name, lang)}互動` : `${pickText(char.name, lang)}と話す`;
+  const hitStyle = { "--char-stature": String(CHARACTER_STATURE[charId]) } as CSSProperties;
+  const hitClasses = [
+    "character-hit",
+    isDuo ? `is-slot-${slotIndex}` : "",
+    isDuo ? (isFront ? "is-front" : "is-back") : ""
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <button
+      type="button"
+      className={hitClasses}
+      style={hitStyle}
+      id={slotIndex === 0 ? "characterTapBtn" : "characterTapBtnSecondary"}
+      data-char-slot={slotIndex}
+      aria-label={charLabel}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onClick={handleCharClick}
+    >
+      <span
+        className={`character-stack${postureSway && shifting ? " is-shifting" : ""}`}
+        data-sway={postureSway ? "on" : "off"}
+      >
+        <img
+          className={`character-img character-img-back${fadingBack ? " is-fading" : ""}`}
+          src={backSrc}
+          width={char.width}
+          height={char.height}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+        />
+        <img
+          id={slotIndex === 0 ? "characterImg" : "characterImgSecondary"}
+          className={`character-img character-img-front${enteringFront ? " is-entering" : ""}`}
+          src={frontSrc}
+          width={char.width}
+          height={char.height}
+          fetchPriority={slotIndex === 0 ? "high" : "auto"}
+          alt={pickText(char.name, lang)}
+          draggable={false}
+        />
+      </span>
+    </button>
+  );
+}
+
+export function LobbyStage() {
+  const lang = useArcanaStore((s) => s.lang);
+  const charId = useArcanaStore((s) => s.charId);
+  const activeChars = useArcanaStore((s) => s.activeChars);
+  const duoFrontMode = useArcanaStore((s) => s.duoFrontMode);
+  const activeSpeakerId = useArcanaStore((s) => s.activeSpeakerId);
+  const secondaryPosture = useArcanaStore((s) => s.secondaryPosture);
+  const characterScale = useArcanaStore((s) => s.characterScale);
+  const characterFraming = useArcanaStore((s) => s.characterFraming);
+  const roomId = useArcanaStore((s) => s.roomId);
+  const themeHarmony = useArcanaStore((s) => s.themeHarmony);
+  const posture = useArcanaStore((s) => s.posture);
+  const postureSway = useArcanaStore((s) => s.postureSway);
+  const touchVfx = useArcanaStore((s) => s.touchVfx);
+  const audioEnabled = useArcanaStore((s) => s.audioEnabled);
+  const seasonFx = useArcanaStore((s) => s.seasonFx);
+  const customDates = useArcanaStore((s) => s.customDates);
+  const weatherMode = useArcanaStore((s) => s.weatherMode);
+  const weatherManual = useArcanaStore((s) => s.weatherManual);
+  const weatherLive = useArcanaStore((s) => s.weatherLive);
+  const loadingStage = useArcanaStore((s) => s.loadingStage);
+  const filterDur = useArcanaStore((s) => s.filterDur);
+  const filterCtx = useArcanaStore((s) => s.filterCtx);
+  const rescueOpen = useArcanaStore((s) => s.rescueOpen);
+  const activeSheet = useArcanaStore((s) => s.activeSheet);
+  const activeTimer = useArcanaStore((s) => s.activeTimer);
+
+  const openSheet = useArcanaStore((s) => s.openSheet);
+  const setRescueOpen = useArcanaStore((s) => s.setRescueOpen);
+  const toggleAudio = useArcanaStore((s) => s.toggleAudio);
+  const interactWithCharacter = useArcanaStore((s) => s.interactWithCharacter);
+  const startDuoAutoPlay = useArcanaStore((s) => s.startDuoAutoPlay);
+  const advanceDuoDialogue = useArcanaStore((s) => s.advanceDuoDialogue);
+  const setPosture = useArcanaStore((s) => s.setPosture);
+
+  useEffect(() => {
+    const s = useArcanaStore.getState();
+    if (s.activeChars.length === 2 && s.activeSheet === null && !s.rescueOpen && s.duoTurnIdx === 0 && !s.duoAutoPlaying) {
+      startDuoAutoPlay();
+    }
+  }, [startDuoAutoPlay]);
+
+  useIdleSpeech();
+
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const syncNow = () => setNow(new Date());
+    const id = window.setInterval(syncNow, 60000);
+    document.addEventListener("visibilitychange", syncNow);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", syncNow);
+    };
+  }, []);
+
+  const t = COPY[lang];
+  const isDuo = activeChars.length === 2;
+  const char = CHARACTERS[charId];
+  const partnerChar = isDuo ? CHARACTERS[activeChars[1]] : null;
+  const room = ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
+  const effWeather = resolveEffectiveWeather(weatherMode, weatherManual, weatherLive, now);
+  const palette = resolveHarmonyPalette(themeHarmony, roomId, activeSpeakerId, effWeather.condition);
+  const todayFestival = resolveTodayFestival(customDates, now);
+
+  const [blinking, setBlinking] = useState(false);
+  const vfxRef = useRef<TouchVfxHandle | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     const prefersReduced =
       typeof window !== "undefined" &&
@@ -141,6 +301,7 @@ export function LobbyStage() {
   }, [activeSheet, posture]);
 
   useEffect(() => {
+    if (isDuo) return;
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -149,7 +310,12 @@ export function LobbyStage() {
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       const s = useArcanaStore.getState();
-      if (!s.activeSheet && !s.rescueOpen && (s.posture === "default" || s.posture === "guide" || s.posture === "pensive")) {
+      if (
+        s.activeChars.length === 1 &&
+        !s.activeSheet &&
+        !s.rescueOpen &&
+        (s.posture === "default" || s.posture === "guide" || s.posture === "pensive")
+      ) {
         const calmTarget: PostureId =
           effWeather.condition === "rain" || effWeather.condition === "storm" || effWeather.condition === "night"
             ? "pensive"
@@ -158,7 +324,7 @@ export function LobbyStage() {
       }
     }, 15500);
     return () => window.clearInterval(timer);
-  }, [setPosture, effWeather.condition]);
+  }, [setPosture, effWeather.condition, isDuo]);
 
   const emitBurstAt = (clientX: number, clientY: number, mood: "blush" | "sparkle" | "anger" | "calm") => {
     const stageEl = stageRef.current;
@@ -167,52 +333,47 @@ export function LobbyStage() {
     vfxRef.current.burst(clientX - sr.left, clientY - sr.top, palette.crimsonSin, mood);
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    dragRef.current = { startX: e.clientX, startY: e.clientY, moved: false };
+  const emitTrailAt = (clientX: number, clientY: number) => {
+    const stageEl = stageRef.current;
+    if (!stageEl || !vfxRef.current) return;
+    const sr = stageEl.getBoundingClientRect();
+    vfxRef.current.trail(clientX - sr.left, clientY - sr.top, palette.crimsonSin);
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!dragRef.current) return;
-    const dx = Math.abs(e.clientX - dragRef.current.startX);
-    const dy = Math.abs(e.clientY - dragRef.current.startY);
-    if (dx >= 24 && dx > dy * 1.5) {
-      dragRef.current.moved = true;
-    }
-  };
-
-  const handlePointerCancel = () => {
-    dragRef.current = null;
-  };
-
-  const handleCharClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const isKeyboard = e.detail === 0;
-    const clientX = isKeyboard ? rect.left + rect.width * 0.5 : e.clientX;
-    const clientY = isKeyboard ? rect.top + rect.height * 0.45 : e.clientY;
-    const relY = isKeyboard ? 0.55 : Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    const isRub = Boolean(dragRef.current?.moved);
-    dragRef.current = null;
-
-    const zone = isKeyboard ? "body" : classifyTouchZone(relY, isRub);
-    const mood = interactWithCharacter(zone);
+  const handleActorInteract = (
+    zone: ReturnType<typeof classifyTouchZone>,
+    targetId: CharacterId,
+    clientX: number,
+    clientY: number
+  ) => {
+    const mood = interactWithCharacter(zone, targetId);
     emitBurstAt(clientX, clientY, mood);
   };
 
   const handleDialogueAdvance = (clientX: number, clientY: number) => {
+    if (isDuo) {
+      advanceDuoDialogue();
+      emitBurstAt(clientX, clientY, "sparkle");
+      return;
+    }
     const mood = interactWithCharacter("body");
     emitBurstAt(clientX, clientY, mood);
   };
 
   const ctxText = filterCtx === "home" ? t.ctxHome : t.ctxAnywhere;
-  const charLabel = lang === "hk" ? `與${pickText(char.name, lang)}互動` : `${pickText(char.name, lang)}と話す`;
   const audioLabel = audioEnabled
     ? (lang === "hk" ? "靜音語音與音效" : "音声をミュート")
     : (lang === "hk" ? "開啟語音與音效" : "音声をオンにする");
   const weatherLabel = t.weatherConditions[effWeather.condition];
   const dateBadgeSub = effWeather.tempC !== null ? `${effWeather.tempC}°C` : weatherLabel;
+  const stageStyle = {
+    "--char-scale": String(characterScale / 100),
+    "--stage-stature": String(CHARACTER_STATURE[charId])
+  } as CSSProperties;
+  const viewportClasses = `lobby-viewport${isDuo ? " is-duo" : ""}${characterFraming === "height" ? " is-height-framed" : ""}`;
 
   return (
-    <div className="lobby-viewport" ref={stageRef}>
+    <div className={viewportClasses} ref={stageRef} style={stageStyle}>
       <div className="stage-bg-wrap" aria-hidden="true">
         <img className="stage-bg" src={room.bg} width={1440} height={720} alt="" />
         <div className={`stage-bg-scrim scrim-${effWeather.condition}`} />
@@ -225,42 +386,36 @@ export function LobbyStage() {
         particleRgb={palette.particleRgb}
         weather={effWeather.condition}
         season={effWeather.season}
+        festive={todayFestival?.motif ?? null}
       />
 
-      <div className={`character-stage${loadingStage ? " is-loading" : ""}`}>
-        <button
-          type="button"
-          className="character-hit"
-          id="characterTapBtn"
-          aria-label={charLabel}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerCancel={handlePointerCancel}
-          onClick={handleCharClick}
-        >
-          <span
-            className={`character-stack${postureSway && shifting ? " is-shifting" : ""}`}
-            data-sway={postureSway ? "on" : "off"}
-          >
-            <img
-              className={`character-img character-img-back${fadingBack ? " is-fading" : ""}`}
-              src={backSrc}
-              width={char.width}
-              height={char.height}
-              alt=""
-              aria-hidden="true"
+      <div
+        className={`character-stage${isDuo ? " is-duo" : ""}${loadingStage ? " is-loading" : ""}`}
+      >
+        {activeChars.map((slotId, idx) => {
+          const isFront = !isDuo
+            ? true
+            : duoFrontMode === "slot0"
+              ? idx === 0
+              : duoFrontMode === "slot1"
+                ? idx === 1
+                : activeSpeakerId === slotId;
+          return (
+            <StageActor
+              key={`${idx}_${slotId}`}
+              charId={slotId}
+              slotIndex={idx === 0 ? 0 : 1}
+              isDuo={isDuo}
+              isFront={isFront}
+              posture={idx === 0 ? posture : secondaryPosture}
+              blinking={blinking && (!isDuo || activeSpeakerId === slotId)}
+              postureSway={postureSway}
+              lang={lang}
+              onInteract={handleActorInteract}
+              onTrail={emitTrailAt}
             />
-            <img
-              id="characterImg"
-              className={`character-img character-img-front${enteringFront ? " is-entering" : ""}`}
-              src={frontSrc}
-              width={char.width}
-              height={char.height}
-              fetchPriority="high"
-              alt={pickText(char.name, lang)}
-            />
-          </span>
-        </button>
+          );
+        })}
       </div>
 
       <TouchVfxCanvas ref={vfxRef} style={touchVfx} accentHex={palette.crimsonSin} />
@@ -278,17 +433,38 @@ export function LobbyStage() {
           <span className="hud-corner-dot" aria-hidden="true" />
         </button>
 
+        {todayFestival && (
+          <button
+            type="button"
+            className="hud-festival-banner"
+            id="festivalBanner"
+            data-festival={todayFestival.id}
+            onClick={() => openSheet("season", "dates")}
+          >
+            <span className="hud-festival-name">{pickText(todayFestival.name, lang)}</span>
+            <span className="sr-only">{t.seasonHeading}</span>
+          </button>
+        )}
+
         <button
           type="button"
-          className="hud-sq hud-settings-btn"
+          className="hud-settings-corner"
           id="openSettingsBtn"
           aria-label={t.settingsHeading}
           onClick={() => openSheet("settings")}
         >
           <img
-            className="hud-sprite-icon hud-gear-icon"
+            className="hud-settings-flourish"
+            src="/assets/ui/menu_corner_flourish.webp"
+            width={260}
+            height={264}
+            alt=""
+            aria-hidden="true"
+          />
+          <img
+            className="hud-settings-gears"
             src="/assets/ui/menu_btn.webp"
-            width={180}
+            width={178}
             height={180}
             alt=""
             aria-hidden="true"
@@ -302,14 +478,21 @@ export function LobbyStage() {
           aria-label={t.stageHeading}
           onClick={() => openSheet("stage")}
         >
-          <img
-            className="hud-chibi-thumb"
-            src={char.chibi}
-            width={180}
-            height={180}
-            alt=""
-            aria-hidden="true"
-          />
+          {isDuo && partnerChar ? (
+            <span className="hud-chibi-duo" aria-hidden="true">
+              <img className="hud-chibi-mini is-a" src={char.chibi} width={180} height={180} alt="" />
+              <img className="hud-chibi-mini is-b" src={partnerChar.chibi} width={180} height={180} alt="" />
+            </span>
+          ) : (
+            <img
+              className="hud-chibi-thumb"
+              src={char.chibi}
+              width={180}
+              height={180}
+              alt=""
+              aria-hidden="true"
+            />
+          )}
         </button>
 
         <DialogueBox onAdvance={handleDialogueAdvance} />
@@ -321,7 +504,20 @@ export function LobbyStage() {
           aria-label={t.captureHeading}
           onClick={() => openSheet("capture")}
         >
-          <span className="hud-plus-glyph" aria-hidden="true">+</span>
+          <svg
+            className="hud-plus-glyph"
+            viewBox="0 0 16 16"
+            width="16"
+            height="16"
+            aria-hidden="true"
+          >
+            <path
+              d="M8 2V14M2 8H14"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="square"
+            />
+          </svg>
         </button>
 
         <button

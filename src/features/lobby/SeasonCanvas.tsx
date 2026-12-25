@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type { FestiveMotif } from "../../data/festivals";
 import type { SeasonId, WeatherCondition } from "../../packs/types";
 
 interface Props {
@@ -7,6 +8,7 @@ interface Props {
   particleRgb: string;
   weather: WeatherCondition;
   season: SeasonId;
+  festive?: FestiveMotif | null;
 }
 
 interface Drop {
@@ -21,7 +23,127 @@ interface Drop {
   vrot: number;
 }
 
-export function SeasonCanvas({ enabled, paused = false, particleRgb, weather, season }: Props) {
+interface Festoon {
+  x: number;
+  y: number;
+  size: number;
+  vy: number;
+  vx: number;
+  phase: number;
+  rot: number;
+  vrot: number;
+}
+
+const FESTOON_COUNT: Record<FestiveMotif, number> = {
+  snow: 14,
+  lantern: 6,
+  spark: 16,
+  petal: 14,
+  star: 18,
+  ember: 14
+};
+
+const FESTIVE_GOLD = "250, 220, 148";
+const FESTIVE_VERMILION = "206, 72, 62";
+const FESTIVE_FROST = "244, 247, 252";
+const FESTIVE_BLOSSOM = "247, 196, 208";
+const FESTIVE_EMBER = "244, 156, 78";
+
+function makeFestoon(motif: FestiveMotif, width: number, height: number): Festoon {
+  const rises = motif === "lantern" || motif === "ember";
+  const drift = motif === "star" ? 0 : 1;
+  return {
+    x: Math.random() * width,
+    y: motif === "star" ? Math.random() * height * 0.55 : Math.random() * height,
+    size:
+      motif === "lantern"
+        ? 7 + Math.random() * 4
+        : motif === "snow"
+          ? 3 + Math.random() * 3
+          : motif === "petal"
+            ? 3.5 + Math.random() * 2.5
+            : motif === "ember"
+              ? 1.2 + Math.random() * 1.6
+              : 2.4 + Math.random() * 2.6,
+    vy: drift * (rises ? -(0.22 + Math.random() * 0.3) : 0.3 + Math.random() * 0.4),
+    vx: drift * (-0.14 + Math.random() * 0.28),
+    phase: Math.random() * Math.PI * 2,
+    rot: Math.random() * Math.PI,
+    vrot: (Math.random() - 0.5) * 0.02
+  };
+}
+
+function drawFourPointStar(ctx: CanvasRenderingContext2D, size: number): void {
+  const waist = size * 0.28;
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.quadraticCurveTo(waist, -waist, size, 0);
+  ctx.quadraticCurveTo(waist, waist, 0, size);
+  ctx.quadraticCurveTo(-waist, waist, -size, 0);
+  ctx.quadraticCurveTo(-waist, -waist, 0, -size);
+  ctx.fill();
+}
+
+function drawFestoon(ctx: CanvasRenderingContext2D, motif: FestiveMotif, f: Festoon): void {
+  const twinkle = 0.5 + 0.5 * Math.sin(f.phase);
+  ctx.save();
+  ctx.translate(f.x, f.y);
+
+  if (motif === "snow") {
+    ctx.rotate(f.rot);
+    ctx.strokeStyle = `rgba(${FESTIVE_FROST}, ${0.42 + twinkle * 0.3})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let arm = 0; arm < 3; arm++) {
+      const angle = (arm * Math.PI) / 3;
+      ctx.moveTo(-Math.cos(angle) * f.size, -Math.sin(angle) * f.size);
+      ctx.lineTo(Math.cos(angle) * f.size, Math.sin(angle) * f.size);
+    }
+    ctx.stroke();
+  } else if (motif === "lantern") {
+    ctx.rotate(Math.sin(f.phase) * 0.08);
+    const w = f.size;
+    const h = f.size * 1.35;
+    ctx.fillStyle = `rgba(${FESTIVE_VERMILION}, 0.82)`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(${FESTIVE_GOLD}, ${0.55 + twinkle * 0.3})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.2, h * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(${FESTIVE_GOLD}, 0.86)`;
+    ctx.fillRect(-w * 0.28, -h / 2 - 1.5, w * 0.56, 1.5);
+    ctx.fillRect(-w * 0.28, h / 2, w * 0.56, 1.5);
+    ctx.fillRect(-0.5, h / 2 + 1.5, 1, h * 0.4);
+  } else if (motif === "petal") {
+    ctx.rotate(f.rot);
+    ctx.fillStyle = `rgba(${FESTIVE_BLOSSOM}, ${0.4 + twinkle * 0.24})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, f.size, f.size * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (motif === "ember") {
+    ctx.fillStyle = `rgba(${FESTIVE_EMBER}, ${0.3 + twinkle * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.size, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.rotate(motif === "spark" ? f.rot : 0);
+    ctx.fillStyle = `rgba(${FESTIVE_GOLD}, ${0.22 + twinkle * 0.6})`;
+    drawFourPointStar(ctx, f.size * (0.75 + twinkle * 0.25));
+  }
+
+  ctx.restore();
+}
+
+export function SeasonCanvas({
+  enabled,
+  paused = false,
+  particleRgb,
+  weather,
+  season,
+  festive = null
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -69,6 +191,10 @@ export function SeasonCanvas({ enabled, paused = false, particleRgb, weather, se
       rot: Math.random() * Math.PI,
       vrot: (Math.random() - 0.5) * 0.03
     }));
+
+    const festoons: Festoon[] = festive
+      ? Array.from({ length: FESTOON_COUNT[festive] }, () => makeFestoon(festive, width, height))
+      : [];
 
     let flashFrames = 0;
     let frameCount = 0;
@@ -135,6 +261,27 @@ export function SeasonCanvas({ enabled, paused = false, particleRgb, weather, se
         }
       }
 
+      if (festive) {
+        for (const f of festoons) {
+          f.phase += 0.03;
+          f.rot += f.vrot;
+          f.y += f.vy;
+          f.x += f.vx + (f.vy === 0 ? 0 : Math.sin(f.phase * 0.5) * 0.16);
+
+          if (f.y > height + 20) {
+            f.y = -20;
+            f.x = Math.random() * width;
+          } else if (f.y < -20) {
+            f.y = height + 20;
+            f.x = Math.random() * width;
+          }
+          if (f.x < -20) f.x = width + 20;
+          if (f.x > width + 20) f.x = -20;
+
+          drawFestoon(ctx, festive, f);
+        }
+      }
+
       rafId = window.requestAnimationFrame(tick);
     };
 
@@ -161,7 +308,7 @@ export function SeasonCanvas({ enabled, paused = false, particleRgb, weather, se
       window.removeEventListener("resize", syncSize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [enabled, paused, particleRgb, weather, season]);
+  }, [enabled, paused, particleRgb, weather, season, festive]);
 
   return <canvas ref={canvasRef} className="season-canvas" aria-hidden="true" />;
 }

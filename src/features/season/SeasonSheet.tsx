@@ -8,8 +8,11 @@ import {
   resolveEffectiveWeather
 } from "../../data/weather";
 import { COPY, pickText } from "../../packs/i18n";
-import { FESTIVALS } from "../../packs/manosaba";
+import { getCharacterNameColors } from "../../packs/themes";
+import { upcomingFestivals } from "../../data/festivals";
 import type { LangCode, WeatherCondition, WeatherMode } from "../../packs/types";
+
+const UPCOMING_FESTIVAL_ROWS = 6;
 
 function formatTodayHeading(lang: LangCode, seasonLabel: string): string {
   const locale = lang === "hk" ? "zh-HK" : "ja-JP";
@@ -186,18 +189,23 @@ export function SeasonSheet() {
             <p className="clock-season-note">{t.seasonSub[eff.season]}</p>
 
             <h3 className="section-kicker">{t.upcomingFestivals}</h3>
-            {FESTIVALS.map((f) => {
-              const days = daysUntilMmDd(f.date);
-              return (
-                <div key={f.date} className="ledger-row">
-                  <span>{pickText(f.label, lang)}</span>
+            {upcomingFestivals()
+              .slice(0, UPCOMING_FESTIVAL_ROWS)
+              .map((f) => (
+                <div
+                  key={f.def.id}
+                  className={`ledger-row${f.daysUntil === 0 ? " is-today" : ""}`}
+                  data-festival-row={f.def.id}
+                >
+                  <span className="ledger-festival">
+                    <span className="ledger-festival-name">{pickText(f.def.name, lang)}</span>
+                    <span className="ledger-festival-note">{pickText(f.def.note, lang)}</span>
+                  </span>
                   <span className="ledger-date">
-                    {f.date}
-                    {days !== null ? ` · ${t.daysUntilLabel(days)}` : ""}
+                    {f.mmdd} · {t.daysUntilLabel(f.daysUntil)}
                   </span>
                 </div>
-              );
-            })}
+              ))}
 
             <div className="ornate-divider" aria-hidden="true" />
             <h3 className="section-kicker">{t.customDateHeading}</h3>
@@ -362,7 +370,12 @@ export function SeasonSheet() {
               dialogueHistory.map((entry) => (
                 <article key={entry.id} className="log-entry">
                   <div className="log-entry-head">
-                    <span className="log-speaker">{pickText(entry.speaker, lang)}</span>
+                    <span
+                      className="log-speaker"
+                      style={{ color: getCharacterNameColors(entry.charId).onDark }}
+                    >
+                      {pickText(entry.speaker, lang)}
+                    </span>
                     <span className="ledger-time">{entry.time}</span>
                   </div>
                   <p className="log-text">{pickText(entry.text, lang)}</p>

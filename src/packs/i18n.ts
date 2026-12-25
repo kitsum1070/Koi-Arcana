@@ -58,6 +58,21 @@ export interface CopyTable {
   noGoalLink: string;
   saveCapture: string;
   stageHeading: string;
+  stageModeSingle: string;
+  stageModeDuo: string;
+  duoFrontLabel: string;
+  duoFrontSpeaker: string;
+  duoSlotEmpty: string;
+  duoSlotUnset: string;
+  stageFocusSwap: (name: string) => string;
+  randomCharBtn: string;
+  randomRoomBtn: string;
+  charSizeLabel: string;
+  charSizeReset: string;
+  charFramingLabel: string;
+  charFramingFull: string;
+  charFramingHeight: string;
+  stageCharsSec: string;
   expressionPreviewLabel: string;
   expressionLabels: Record<"default" | "smile" | "blush" | "angry" | "surprised" | "pensive", string>;
   seasonHeading: string;
@@ -132,12 +147,19 @@ export interface CopyTable {
   settingLang: string;
   settingAudio: string;
   settingVol: string;
+  settingBgm: string;
+  settingBgmVol: string;
+  settingBgmTrack: string;
+  bgmAutoLabel: string;
   settingTouchSfx: string;
+  settingIdleSpeech: string;
   settingSeasonFx: string;
   settingPostureSway: string;
   settingTouchVfx: string;
   vfxLabels: Record<TouchVfxStyle, string>;
   vfxPreviewHint: string;
+  vfxPreviewOff: string;
+  vfxPreviewPlayed: (label: string) => string;
   settingDialogueStyle: string;
   dialogueStyleLabels: Record<DialogueStyle, string>;
   settingThemeHarmony: string;
@@ -215,6 +237,21 @@ export const COPY: Record<LangCode, CopyTable> = {
     noGoalLink: "不綁定目標（生活小事）",
     saveCapture: "記下這件事",
     stageHeading: "書齋與同伴",
+    stageModeSingle: "單人",
+    stageModeDuo: "雙人對話",
+    duoFrontLabel: "前景站位",
+    duoFrontSpeaker: "說話者在前",
+    duoSlotEmpty: "請點選第 2 位",
+    duoSlotUnset: "未選",
+    stageFocusSwap: (name) => `切換至${name}`,
+    randomCharBtn: "隨機同伴",
+    randomRoomBtn: "隨機佈景",
+    charSizeLabel: "立繪大小",
+    charSizeReset: "重設",
+    charFramingLabel: "立繪取景",
+    charFramingFull: "顯示全身",
+    charFramingHeight: "依身高取景",
+    stageCharsSec: "魔女候補",
     expressionPreviewLabel: "神態預覽",
     expressionLabels: {
       default: "平常",
@@ -317,7 +354,12 @@ export const COPY: Record<LangCode, CopyTable> = {
     settingLang: "對白與介面語言",
     settingAudio: "語音與音效",
     settingVol: "語音音量",
+    settingBgm: "背景音樂",
+    settingBgmVol: "背景音樂音量",
+    settingBgmTrack: "背景曲目",
+    bgmAutoLabel: "跟隨書齋",
     settingTouchSfx: "觸碰音效",
+    settingIdleSpeech: "閒時主動說話",
     settingSeasonFx: "天氣與季節粒子",
     settingPostureSway: "立繪動作擺動",
     settingTouchVfx: "觸碰視覺特效",
@@ -329,6 +371,8 @@ export const COPY: Record<LangCode, CopyTable> = {
       none: "關閉"
     },
     vfxPreviewHint: "點按這塊區域試看特效",
+    vfxPreviewOff: "觸碰特效已關閉",
+    vfxPreviewPlayed: (label) => `已播放${label}特效`,
     settingDialogueStyle: "對白框樣式",
     dialogueStyleLabels: {
       grimoire: "典藏花紋",
@@ -413,6 +457,21 @@ export const COPY: Record<LangCode, CopyTable> = {
     noGoalLink: "目標なし（日々の小事）",
     saveCapture: "メモを残す",
     stageHeading: "書斎と案内役",
+    stageModeSingle: "1人",
+    stageModeDuo: "2人で会話",
+    duoFrontLabel: "手前に表示",
+    duoFrontSpeaker: "話者が前",
+    duoSlotEmpty: "2人目を選択",
+    duoSlotUnset: "未選択",
+    stageFocusSwap: (name) => `${name}に切り替え`,
+    randomCharBtn: "ランダム",
+    randomRoomBtn: "ランダム背景",
+    charSizeLabel: "立ち絵サイズ",
+    charSizeReset: "標準",
+    charFramingLabel: "立ち絵の見せ方",
+    charFramingFull: "全身を表示",
+    charFramingHeight: "身長に合わせる",
+    stageCharsSec: "魔女候補",
     expressionPreviewLabel: "表情プレビュー",
     expressionLabels: {
       default: "通常",
@@ -515,7 +574,12 @@ export const COPY: Record<LangCode, CopyTable> = {
     settingLang: "表示・台詞の言語",
     settingAudio: "ボイスと効果音",
     settingVol: "ボイス音量",
+    settingBgm: "BGM",
+    settingBgmVol: "BGM 音量",
+    settingBgmTrack: "BGM 曲目",
+    bgmAutoLabel: "書斎に合わせる",
     settingTouchSfx: "タッチ効果音",
+    settingIdleSpeech: "放置中のひとこと",
     settingSeasonFx: "天気・季節の演出",
     settingPostureSway: "立ち絵の揺れ",
     settingTouchVfx: "タッチ演出",
@@ -527,6 +591,8 @@ export const COPY: Record<LangCode, CopyTable> = {
       none: "オフ"
     },
     vfxPreviewHint: "ここをタップして試す",
+    vfxPreviewOff: "タッチ演出はオフです",
+    vfxPreviewPlayed: (label) => `${label}の演出を再生しました`,
     settingDialogueStyle: "台詞枠の様式",
     dialogueStyleLabels: {
       grimoire: "装丁花紋",

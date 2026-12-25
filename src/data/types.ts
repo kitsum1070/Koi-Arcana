@@ -1,4 +1,6 @@
 import type {
+  BgmSelection,
+  CharacterFraming,
   CharacterId,
   DialogueStyle,
   LangCode,
@@ -18,6 +20,7 @@ export type TaskKind = "oneoff" | "repeat";
 export type TaskEnergy = "light" | "focus";
 export type GoalCategory = "longterm" | "daily";
 export type ShelfKind = "read" | "shortcut";
+export type DuoFrontMode = "speaker" | "slot0" | "slot1";
 
 export interface Goal {
   id: string;
@@ -93,13 +96,23 @@ export interface PersistedArcanaState {
   version: number;
   lang: LangCode;
   charId: CharacterId;
+  activeChars?: CharacterId[];
+  duoFrontMode?: DuoFrontMode;
+  randomCharacter?: boolean;
+  randomRoom?: boolean;
+  characterScale?: number;
+  characterFraming?: CharacterFraming;
   roomId: RoomId;
   audioEnabled: boolean;
   voiceVolume: number;
+  bgmEnabled?: boolean;
+  bgmVolume?: number;
+  bgmTrack?: BgmSelection;
   seasonFx: boolean;
   postureSway: boolean;
   touchVfx: TouchVfxStyle;
   touchSfx: boolean;
+  idleSpeech: boolean;
   dialogueStyle: DialogueStyle;
   themeHarmony: ThemeHarmony;
   weatherMode: WeatherMode;

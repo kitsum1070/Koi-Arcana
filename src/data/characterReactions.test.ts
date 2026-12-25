@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTERS } from "../packs/manosaba";
+import { STORY_LINES } from "../packs/storyLines";
 import {
   classifyTouchZone,
+  resolveAmbientLine,
   resolveReaction,
   type ReactionState
 } from "./characterReactions";
@@ -66,5 +68,52 @@ describe("character hit-zone classification and reactions", () => {
 
     const fest = resolveReaction(ch, "body", emptyState, "clear", 1000, 14, "ja", true);
     expect(fest.category).toBe("festival");
+  });
+
+  it("adds story lines to the pool for body taps", () => {
+    const ch = CHARACTERS.ema;
+    const story = STORY_LINES.ema;
+    const seen = new Set<string>();
+    let st = emptyState;
+    for (let i = 0; i < 60; i++) {
+      const r = resolveReaction(ch, "body", st, "clear", 1000 + i * 9000, 14, "hk", false, story);
+      st = r.nextState;
+      if (r.category === "idle") seen.add(r.line.audio);
+    }
+    expect([...seen].some((audio) => audio.includes("/voice/story/"))).toBe(true);
+    expect([...seen].some((audio) => !audio.includes("/voice/story/"))).toBe(true);
+  });
+
+  it("speaks unprompted from story, idle and seasonal lines without repeating", () => {
+    const ch = CHARACTERS.hiro;
+    const story = STORY_LINES.hiro;
+
+    const idle = resolveAmbientLine(ch, emptyState, "clear", 14, "hk", false, story, 0.9, 0);
+    expect(idle.category).toBe("idle");
+    expect(idle.line.audio).toBe(story[0].audio);
+
+    const again = resolveAmbientLine(ch, idle.nextState, "clear", 14, "hk", false, story, 0.9, 0);
+    expect(again.line.text.hk).not.toBe(idle.line.text.hk);
+
+    const rainy = resolveAmbientLine(ch, emptyState, "rain", 14, "ja", false, story, 0.1, 0.5);
+    expect(rainy.category).toBe("rain");
+
+    const festive = resolveAmbientLine(ch, emptyState, "rain", 14, "ja", true, story, 0, 0.5);
+    expect(festive.category).toBe("festival");
+    expect(festive.nextState.lastLineText).toBe(festive.line.text.ja);
+
+    const afterGreeting = resolveAmbientLine(ch, festive.nextState, "clear", 14, "ja", true, story, 0, 0.5);
+    expect(afterGreeting.category).toBe("idle");
+  });
+
+  it("ships a voiced clip path for every story line", () => {
+    for (const [id, lines] of Object.entries(STORY_LINES)) {
+      expect(lines.length).toBeGreaterThanOrEqual(5);
+      for (const line of lines) {
+        expect(line.audio.startsWith(`/assets/audio/voice/story/${id}_`)).toBe(true);
+        expect(line.text.hk.length).toBeGreaterThan(0);
+        expect(line.text.ja.length).toBeGreaterThan(0);
+      }
+    }
   });
 });

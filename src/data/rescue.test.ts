@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { CHARACTERS, CHARACTER_ORDER, ROOMS } from "../packs/manosaba";
+import { describe, expect, it, vi } from "vitest";
+import { CANONICAL_DUO_CONVERSATIONS, getConversationsForPair } from "../packs/duoDialogues";
+import { BGM_TRACKS, CHARACTERS, CHARACTER_ORDER, ROOMS, resolveBgmUrl, resolveRoomBgm } from "../packs/manosaba";
+import { CHARACTER_STATURE } from "../packs/stature";
+import { CHARACTER_NAME_COLORS, resolveHarmonyPalette, splitManosabaName } from "../packs/themes";
 import { createDefaultPersistedState } from "./defaults";
 import {
   filterMatchingTasks,
@@ -181,6 +184,263 @@ describe("Manosaba v2 character and room pack integrity", () => {
         }
       }
     }
-    expect(ROOMS).toHaveLength(4);
+    expect(ROOMS).toHaveLength(12);
+    for (const room of ROOMS) {
+      expect(room.bg).toBe(`/assets/bgs/${room.id}.webp`);
+      expect(room.name.hk.length).toBeGreaterThan(0);
+      expect(room.name.ja.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("provides voiced canonical and fallback duo conversations for all 78 character pairs", () => {
+    expect(CANONICAL_DUO_CONVERSATIONS.length).toBeGreaterThanOrEqual(30);
+    let pairCount = 0;
+    for (let i = 0; i < CHARACTER_ORDER.length; i += 1) {
+      for (let j = i + 1; j < CHARACTER_ORDER.length; j += 1) {
+        const a = CHARACTER_ORDER[i];
+        const b = CHARACTER_ORDER[j];
+        const convs = getConversationsForPair(a, b);
+        expect(convs.length).toBeGreaterThan(0);
+        for (const conv of convs) {
+          expect(conv.turns.length).toBeGreaterThanOrEqual(3);
+          for (let tIdx = 0; tIdx < conv.turns.length; tIdx += 1) {
+            const turn = conv.turns[tIdx];
+            expect([a, b]).toContain(turn.speaker);
+            expect(turn.audio.startsWith("/assets/audio/voice/")).toBe(true);
+            expect(turn.audio.endsWith(".ogg")).toBe(true);
+            expect(turn.text.hk.length).toBeGreaterThan(0);
+            expect(turn.text.ja.length).toBeGreaterThan(0);
+            if (tIdx > 0) {
+              expect(turn.speaker).not.toBe(conv.turns[tIdx - 1].speaker);
+            }
+          }
+        }
+        pairCount += 1;
+      }
+    }
+    expect(pairCount).toBe(78);
+  });
+
+  it("clamps character scale, handles random modes, and alternates duo dialogue speakers", () => {
+    const migrated = migratePersistedState({
+      activeChars: ["sherry", "sherry", "margo", "ema"],
+      randomCharacter: true,
+      randomRoom: true,
+      characterScale: 240,
+      roomId: "rainbow_meadow"
+    });
+    expect(migrated.activeChars).toEqual(["sherry", "margo"]);
+    expect(migrated.charId).toBe("sherry");
+    expect(migrated.randomCharacter).toBe(true);
+    expect(migrated.randomRoom).toBe(true);
+    expect(migrated.characterScale).toBe(130);
+    expect(migrated.roomId).toBe("rainbow_meadow");
+
+    const lowScale = migratePersistedState({ characterScale: 10 });
+    expect(lowScale.characterScale).toBe(70);
+    expect(lowScale.characterFraming).toBe("full");
+    expect(migratePersistedState({ characterFraming: "height" }).characterFraming).toBe("height");
+    expect(migratePersistedState({ characterFraming: "tall" }).characterFraming).toBe("full");
+
+    const store = useArcanaStore.getState();
+    store.resetDemoData();
+
+    store.setCharacterScale(145);
+    expect(useArcanaStore.getState().characterScale).toBe(130);
+    store.setCharacterScale(80);
+    expect(useArcanaStore.getState().characterScale).toBe(80);
+    store.setCharacterFraming("height");
+    expect(useArcanaStore.getState().characterFraming).toBe("height");
+    expect(Object.keys(CHARACTER_STATURE).sort()).toEqual([...CHARACTER_ORDER].sort());
+    expect(CHARACTER_STATURE.hanna).toBeLessThan(CHARACTER_STATURE.ema);
+    expect(CHARACTER_STATURE.leia).toBeGreaterThan(CHARACTER_STATURE.ema);
+
+    store.rollRandomRoom();
+    expect(useArcanaStore.getState().randomRoom).toBe(true);
+    store.selectRoom("atelier_studio");
+    expect(useArcanaStore.getState().roomId).toBe("atelier_studio");
+    expect(useArcanaStore.getState().randomRoom).toBe(false);
+
+    store.rollRandomCharacter();
+    expect(useArcanaStore.getState().randomCharacter).toBe(true);
+
+    store.setStageCharCount(1);
+    store.selectCharacter("sherry");
+    expect(useArcanaStore.getState().activeChars).toEqual(["sherry"]);
+    expect(useArcanaStore.getState().randomCharacter).toBe(false);
+
+    store.setStageCharCount(2);
+    expect(useArcanaStore.getState().activeChars).toEqual(["sherry", "margo"]);
+    const firstSpeaker = useArcanaStore.getState().activeSpeakerId;
+    expect(firstSpeaker).toBe("sherry");
+    store.advanceDuoDialogue();
+    expect(useArcanaStore.getState().activeSpeakerId).toBe("margo");
+
+    store.selectCharacter("ema");
+    expect(useArcanaStore.getState().activeChars).toEqual(["sherry", "ema"]);
+    expect(useArcanaStore.getState().activeSpeakerId).toBe("sherry");
+
+    store.setStageCharCount(1);
+    expect(useArcanaStore.getState().activeChars).toHaveLength(1);
+    store.resetDemoData();
+  });
+
+  it("validates and switches duo front-layer mode", () => {
+    expect(migratePersistedState({ duoFrontMode: "slot0" }).duoFrontMode).toBe("slot0");
+    expect(migratePersistedState({ duoFrontMode: "slot1" }).duoFrontMode).toBe("slot1");
+    expect(migratePersistedState({ duoFrontMode: "speaker" }).duoFrontMode).toBe("speaker");
+    expect(migratePersistedState({ duoFrontMode: "invalid" as unknown }).duoFrontMode).toBe("speaker");
+
+    const store = useArcanaStore.getState();
+    store.resetDemoData();
+    expect(useArcanaStore.getState().duoFrontMode).toBe("speaker");
+
+    store.setDuoFrontMode("slot1");
+    expect(useArcanaStore.getState().duoFrontMode).toBe("slot1");
+
+    store.setDuoFrontMode("slot0");
+    expect(useArcanaStore.getState().duoFrontMode).toBe("slot0");
+
+    store.setDuoFrontMode("speaker");
+    expect(useArcanaStore.getState().duoFrontMode).toBe("speaker");
+
+    store.resetDemoData();
+  });
+
+  it("auto-plays continuous alternating duo turns and stops cleanly at end or on headpat", () => {
+    vi.useFakeTimers();
+    try {
+      const store = useArcanaStore.getState();
+      store.resetDemoData();
+      store.openSheet("stage");
+      store.selectCharacter("sherry");
+      store.setStageCharCount(2);
+      expect(useArcanaStore.getState().pendingDuoStart).toBe(true);
+      expect(useArcanaStore.getState().duoAutoPlaying).toBe(false);
+
+      store.closeSheets();
+      expect(useArcanaStore.getState().activeChars).toEqual(["sherry", "margo"]);
+      expect(useArcanaStore.getState().activeSpeakerId).toBe("sherry");
+      expect(useArcanaStore.getState().duoAutoPlaying).toBe(true);
+
+      vi.advanceTimersByTime(2500);
+      expect(useArcanaStore.getState().duoTurnIdx).toBe(1);
+      expect(useArcanaStore.getState().activeSpeakerId).toBe("margo");
+
+      vi.advanceTimersByTime(4000);
+      expect(useArcanaStore.getState().duoTurnIdx).toBe(2);
+      expect(useArcanaStore.getState().activeSpeakerId).toBe("sherry");
+
+      vi.advanceTimersByTime(2600);
+      expect(useArcanaStore.getState().duoTurnIdx).toBe(3);
+      expect(useArcanaStore.getState().activeSpeakerId).toBe("margo");
+      expect(useArcanaStore.getState().duoAutoPlaying).toBe(false);
+
+      vi.advanceTimersByTime(10000);
+      expect(useArcanaStore.getState().duoTurnIdx).toBe(3);
+
+      // Torso tap starts the next continuous exchange; head tap stops auto-play for a solo reaction.
+      store.interactWithCharacter("body", "sherry");
+      expect(useArcanaStore.getState().duoTurnIdx).toBe(0);
+      expect(useArcanaStore.getState().duoAutoPlaying).toBe(true);
+
+      store.interactWithCharacter("head", "margo");
+      expect(useArcanaStore.getState().duoAutoPlaying).toBe(false);
+      expect(useArcanaStore.getState().activeSpeakerId).toBe("margo");
+
+      store.resetDemoData();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("supports unselecting duo slots cleanly without breaking duo selection mode", () => {
+    const store = useArcanaStore.getState();
+    store.resetDemoData();
+    store.openSheet("stage");
+    store.selectCharacter("sherry");
+    store.setStageCharCount(2);
+    expect(useArcanaStore.getState().stageDuoMode).toBe(true);
+    expect(useArcanaStore.getState().activeChars).toEqual(["sherry", "margo"]);
+
+    // Unselect slot 0 via clicking selected character -> leaves margo and empty slot 2.
+    store.selectCharacter("sherry");
+    expect(useArcanaStore.getState().stageDuoMode).toBe(true);
+    expect(useArcanaStore.getState().activeChars).toEqual(["margo"]);
+    expect(useArcanaStore.getState().pendingDuoStart).toBe(false);
+
+    // Pick ema -> fills slot 2 cleanly, dossier focuses newly chosen ema while sheet is open.
+    store.selectCharacter("ema");
+    expect(useArcanaStore.getState().activeChars).toEqual(["margo", "ema"]);
+    expect(useArcanaStore.getState().activeSpeakerId).toBe("ema");
+    expect(useArcanaStore.getState().pendingDuoStart).toBe(true);
+
+    // Replace slot 2 cleanly while preserving slot 1.
+    store.selectCharacter("hiro");
+    expect(useArcanaStore.getState().activeChars).toEqual(["margo", "hiro"]);
+
+    // Unselect slot 1 via explicit remove button action, then close sheet -> exits duo mode cleanly.
+    store.unselectStageCharacter("hiro");
+    expect(useArcanaStore.getState().activeChars).toEqual(["margo"]);
+    expect(useArcanaStore.getState().stageDuoMode).toBe(true);
+    store.closeSheets();
+    expect(useArcanaStore.getState().stageDuoMode).toBe(false);
+
+    store.resetDemoData();
+  });
+
+  it("configures BGM tracks, room mapping, migration, and volume clamping", () => {
+    expect(BGM_TRACKS).toHaveLength(6);
+    for (const track of BGM_TRACKS) {
+      expect(track.url).toBe(`/assets/audio/bgm/${track.id}.ogg`);
+      expect(track.name.hk.length).toBeGreaterThan(0);
+      expect(track.name.ja.length).toBeGreaterThan(0);
+    }
+    for (const room of ROOMS) {
+      const id = resolveRoomBgm(room.id);
+      expect(BGM_TRACKS.some((t) => t.id === id)).toBe(true);
+      expect(resolveBgmUrl("auto", room.id)).toBe(`/assets/audio/bgm/${id}.ogg`);
+    }
+    expect(resolveBgmUrl("quiet_piano", "sakura_library")).toBe("/assets/audio/bgm/quiet_piano.ogg");
+
+    const migrated = migratePersistedState({ bgmEnabled: false, bgmVolume: 180, bgmTrack: "moonlit_harp" });
+    expect(migrated.bgmEnabled).toBe(false);
+    expect(migrated.bgmVolume).toBe(100);
+    expect(migrated.bgmTrack).toBe("moonlit_harp");
+
+    const invalid = migratePersistedState({ bgmVolume: -12, bgmTrack: "invalid" as unknown });
+    expect(invalid.bgmVolume).toBe(0);
+    expect(invalid.bgmTrack).toBe("auto");
+
+    const store = useArcanaStore.getState();
+    store.resetDemoData();
+    store.setBgmVolume(48);
+    store.setBgmTrack("starlit_guitar");
+    store.setBgmEnabled(false);
+    expect(useArcanaStore.getState().bgmVolume).toBe(48);
+    expect(useArcanaStore.getState().bgmTrack).toBe("starlit_guitar");
+    expect(useArcanaStore.getState().bgmEnabled).toBe(false);
+    store.resetDemoData();
+  });
+
+  it("splits Manosaba names and assigns bespoke palettes and signature colours to all 13 characters", () => {
+    expect(splitManosabaName("沢渡ココ", "ココ")).toEqual({ initial: "沢", rest: "渡 ココ" });
+    expect(splitManosabaName("二階堂希羅", "希羅")).toEqual({ initial: "二", rest: "階堂 希羅" });
+    expect(splitManosabaName("橘雪莉", "雪莉")).toEqual({ initial: "橘", rest: "雪莉" });
+
+    for (const id of CHARACTER_ORDER) {
+      expect(CHARACTER_NAME_COLORS[id].onDark).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(CHARACTER_NAME_COLORS[id].onLight).toMatch(/^#[0-9a-f]{6}$/i);
+      const pal = resolveHarmonyPalette("auto_character", "sakura_library", id, "clear");
+      expect(pal.crimsonSin.toLowerCase()).toBe(CHARACTER_NAME_COLORS[id].onDark.toLowerCase());
+    }
+
+    expect(CHARACTER_NAME_COLORS.hiro.onDark).toBe("#f45f6f");
+    expect(CHARACTER_NAME_COLORS.leia.onDark).toBe("#ebcb7a");
+    expect(CHARACTER_NAME_COLORS.sherry.onDark).toBe("#76c2f5");
+    expect(CHARACTER_NAME_COLORS.margo.onDark).toBe("#c69cf2");
+    expect(CHARACTER_NAME_COLORS.hanna.onDark).toBe("#88d48c");
+    expect(CHARACTER_NAME_COLORS.coco.onDark).toBe("#f59c5b");
+    expect(CHARACTER_NAME_COLORS.hiro.onDark).not.toBe(CHARACTER_NAME_COLORS.leia.onDark);
   });
 });

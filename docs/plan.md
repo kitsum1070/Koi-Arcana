@@ -13,32 +13,36 @@ Status: **v2 (`0.2.0`) active and under verification**. Complete restorable `v1`
 | Project name and root | `Koi-Arcana` at `D:\workspace\git-repos\Koi-Arcana\Koi-Arcana` |
 | Baseline preservation | Restorable `v1` (`0.1.0`) snapshot at `D:\workspace\git-repos\Koi-Arcana\backups\v1\` and `koi-arcana-v1-baseline.zip`; active repo version `0.2.0` |
 | Target platforms | Mobile-first portrait PWA for Samsung Internet (Android WebAPK, standalone portrait, safe-area insets) and normal desktop web page in Firefox on Windows |
-| Frontend stack | Vite, React 19, TypeScript, Zustand (local-first store with `v1` to `v2` migration), `vite-plugin-pwa` (Workbox offline precaching + `CacheFirst` audio/font runtime cache), Vitest |
+| Frontend stack | Vite, React 19, TypeScript, Zustand (browser-saved store with `v1` to `v2` migration), `vite-plugin-pwa` (Workbox offline precaching + `CacheFirst` audio/font runtime cache), Vitest |
 | Backend and hosting | Supabase (PostgreSQL + RLS + optimistic concurrency versioning matching `Koi-Jarvis`'s `startpage.py` pattern) and Vercel HTTPS deployment |
 | Navigation structure | Option B: 3 bottom game-dock tabs (`此刻` / Now, `目標` / Goals, `書架` / Shelf) |
 | Visual direction | Portrait Japanese mobile game aesthetic built from `manosaba` sprites, rooms, voices, and `TsukushiMincho` + `LXGW WenKai TC` (`zh-HK`) / `Klee One` (`ja`) typography; zero generic SaaS cards or flat solid-colour button rectangles; no repeating app/feature header bar (About colophon appended at bottom of Settings only). Full spec in `DESIGN.md` |
-| Character motion and rig format | 10 union-aligned full-body WebP posture frames per navigator (`default`, `blink`, `smile`, `thinking`, `greet`, `guide`, `blush`, `angry`, `surprised`, `pensive`). Feet remain locked with zero vertical float and motion sway OFF by default (`postureSway: false`, optional in Settings) |
+| Character motion and rig format | 10 union-aligned full-body WebP posture frames per navigator (`default`, `blink`, `smile`, `thinking`, `greet`, `guide`, `blush`, `angry`, `surprised`, `pensive`). Feet remain locked with zero vertical float, adjustable scale (`70%` to `130%`), and motion sway OFF by default (`postureSway: false`, optional in Settings) |
+| Stage rooms, random modes, and duo cast | 12 curated `manosaba` study, parlour, studio, and exterior rooms (`1440x720` WebP, lazily cached offline via Workbox runtime cache), `隨機同伴` / `隨機佈景` toggles (reroll on click and on cold launch), and `單人 / 雙人對話` mode rendering 2 navigators side by side at full brightness with selectable front-layer order (`說話者在前`, slot 1, or slot 2) and continuous auto-playing 3-to-4-turn alternating conversations (38 canonical scripts with `98` duo `.ogg` clips plus role-matched natural exchanges for all 78 pairs) |
 | Character interactions and VFX | Hit-zone detection (headpat rub/tap, face poke escalating to playful anger on 3 rapid taps, torso talk with occasional weather remarks), 5 customisable canvas Touch VFX modes with live preview pad, 10 throttled `.flac` UI SFX |
 | Dialogue box and harmony | 3 selectable uncluttered dialogue styles (`grimoire` / `典藏花紋` damask bookplate, `parchment` / `羊皮卷軸` aged paper, `inkstage` / `黑墨書頁` borderless feathered ink mist) with single right-HUD audio button and dialogue log inside Season sheet, plus 4 coordinated theme harmonies (`auto_room`, `auto_character`, `auto_weather`, `festival_gold`) |
 | Weather and seasons | Offline calendar/clock auto default, manual preview selector, and strictly opt-in Open-Meteo live lookup (no background requests without user trigger). Custom personal dates editor with days-until countdowns and undoable removal |
+| Festivals | `src/data/festivals.ts` lists 15 festivals (solar, lunar and winter solstice rules) with per-year lunar dates. Festival days show a hanging lobby banner, one of six `SeasonCanvas` motifs (`snow`, `lantern`, `spark`, `petal`, `star`, `ember`), favour festival lines and open with a greeting. The Season sheet lists the six nearest festivals |
+| Idle speech | `useIdleSpeech` speaks unprompted every 26 to 50 seconds of idle lobby time (story lines, idle lines, weather and festival remarks; Duo casts advance their script). Off switch in Settings (`idleSpeech`), paused by open sheets, hidden tabs and a running focus timer |
 | Voice synthesis boundary | Local offline research documented in `docs/research_voice-synthesis.md`; zero assets or audio samples sent externally without explicit approval |
-| Audio rules | Muted by default on cold start; explicit user toggle enables `.ogg` voices, `.flac` UI SFX, and volume slider |
+| Audio rules | Muted by default on cold start (`audioEnabled: false`); explicit user toggle enables `.ogg` voices, `.flac` UI SFX, and 6 looping `.ogg` background music tracks (`跟隨書齋` auto-match or manual track picker, independent BGM toggle/volume, and voice ducking) |
 
 ## Milestones
 
 ### Phase 1 (`v1 / 0.1.0`, preserved in `..\backups\v1\`)
 
-Complete foundation PWA, `manosaba` asset pipeline (6 postures), local-first Zustand store, Supabase SQL schema + RLS migration, prototype, and verified muted Firefox/Chromium checks.
+Complete foundation PWA, `manosaba` asset pipeline (6 postures), browser-saved Zustand store, Supabase SQL schema + RLS migration, prototype, and verified muted Firefox/Chromium checks.
 
 ### Phase 2A (`v2 / 0.2.0`, current)
 
 1. Restorable `v1` baseline archive and SHA-256 verification.
 2. Expanded 10-posture character pack (`blush`, `angry`, `surprised`, `pensive`), 24 additional wholesome spoiler-free `.ogg` voice lines, 6 tactile SFX, 11 extra Manosaba UI sprites, and 9 custom PIL colour-treated sprite variants (`printer_grass_{1,2}_{crimson,gold,silver,rose}` + `balloon_dark`).
 3. Multi-zone expressive character interactions (headpat, face poke + angry escalation, weather remarks) and smooth sway-free posture crossfades (`postureSway: false` default).
-4. Five customisable pooled-canvas Touch VFX styles (`petals`, `ink_ripple`, `starlight`, `arcane_seal`, `none`) with interactive Settings preview pad.
+4. Five customisable canvas Touch VFX styles (`petals`, `ink_ripple`, `starlight`, `arcane_seal`, `none`) with interactive Settings preview pad.
 5. Three uncluttered art-directed dialogue styles (`grimoire`, `parchment`, `inkstage` with automatic legacy migration), unified 3-tier gothic filigree and baroque ribbon buttons, painted `ON | OFF` toggles, ornate VFX preview stage, and four coordinated theme harmonies.
 6. Tarot-Arcana Rescue drawer (`5m / 10m / 15m / 30m`, 3D flip, woodcut SVG emblems, live Focus Mini-Timer with lobby chip) and Constellation Star-Track Goals (`全部 / 長期 / 日常 / 重複`, astrolabe SVG progress rings, undoable removals, inline duration picker, chibi encouragement strip).
 7. Personal milestone dates, opt-in Open-Meteo weather tab, 15-entry replayable dialogue history backlog, capture energy tags, shelf removal with undo, and local voice synthesis research doc.
+8. Expanded 12-room gallery with lazy runtime caching, `隨機同伴` / `隨機佈景` modes, feet-anchored `立繪大小` slider (`70%` to `130%`) with `顯示全身` / `依身高取景` framing (relative heights from `scripts/build_stature.py` into `src/packs/stature.ts`), `雙人對話` mode with two-slot unselect/replace tray, silent in-sheet picking, continuous auto-playing 3-to-4-turn alternating conversations (38 canonical scripts with `98` `.ogg` clips plus role-matched exchanges across all 78 pairs), and 6 looping `manosaba` BGM tracks with auto room matching, volume control, and voice ducking.
 
 ### Phase 2B: Cloud sync, auth, and Koi-Jarvis bridge (pending user input)
 

@@ -65,7 +65,8 @@ export function resolveReaction(
   nowMs: number,
   hour: number,
   lang: LangCode = "hk",
-  isFestivalToday = false
+  isFestivalToday = false,
+  extraIdleLines: VoiceLine[] = []
 ): ReactionOutcome {
   const recentPokes = prev.pokeTimestamps.filter((ts) => nowMs - ts <= POKE_WINDOW_MS);
 
@@ -143,7 +144,8 @@ export function resolveReaction(
     }
   }
 
-  const picked = pickNonRepeating(char.lines, prev.lastLineText, lang, nextTurn, fallbackAudio);
+  const idlePool = extraIdleLines.length > 0 ? [...char.lines, ...extraIdleLines] : char.lines;
+  const picked = pickNonRepeating(idlePool, prev.lastLineText, lang, nextTurn, fallbackAudio);
   return {
     category: "idle",
     line: picked,
@@ -156,4 +158,40 @@ export function resolveReaction(
       lastLineText: picked.text[lang]
     }
   };
+}
+
+export const AMBIENT_SEASONAL_CHANCE = 0.22;
+export const AMBIENT_FESTIVAL_CHANCE = 0.4;
+
+export interface AmbientOutcome {
+  category: ReactionCategory;
+  line: VoiceLine;
+  nextState: ReactionState;
+}
+
+export function resolveAmbientLine(
+  char: CharacterPack,
+  prev: ReactionState,
+  weather: WeatherCondition,
+  hour: number,
+  lang: LangCode,
+  isFestivalToday: boolean,
+  storyLines: VoiceLine[],
+  roll: number,
+  pick: number
+): AmbientOutcome {
+  const fallbackAudio = char.lines[0].audio;
+  const seed = Math.floor(Math.max(0, Math.min(0.999999, pick)) * 997);
+  const seasonalChance = isFestivalToday ? AMBIENT_FESTIVAL_CHANCE : AMBIENT_SEASONAL_CHANCE;
+  if (roll < seasonalChance) {
+    const category = weatherToCategory(weather, hour, isFestivalToday);
+    const pool = char.reactionLines[category];
+    const fresh = pool?.filter((l) => l.text[lang] !== prev.lastLineText) ?? [];
+    if (fresh.length > 0) {
+      const line = fresh[seed % fresh.length];
+      return { category, line, nextState: { ...prev, lastLineText: line.text[lang] } };
+    }
+  }
+  const line = pickNonRepeating([...storyLines, ...char.lines], prev.lastLineText, lang, seed, fallbackAudio);
+  return { category: "idle", line, nextState: { ...prev, lastLineText: line.text[lang] } };
 }
