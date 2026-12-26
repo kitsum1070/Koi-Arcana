@@ -57,7 +57,7 @@ export function StageSheet() {
         <button
           type="button"
           className="sheet-close-sprite"
-          aria-label={lang === "hk" ? "關閉同伴" : "閉じる"}
+          aria-label={t.closeSheetLabel(t.stageHeading)}
           onClick={closeSheets}
         />
       </div>
@@ -112,62 +112,6 @@ export function StageSheet() {
         <p className="expr-preview-caption" id="exprPreviewCaption" aria-live="polite">
           {pickText(activeLine.text, lang)}
         </p>
-
-        <div className="ornate-divider" aria-hidden="true" />
-
-        <div className="char-size-head">
-          <label className="section-kicker char-size-label" htmlFor="charSizeRange">
-            {t.charSizeLabel}
-          </label>
-          <div className="char-size-meta">
-            <span className="char-size-value" id="charSizeValue">{characterScale}%</span>
-            <button
-              type="button"
-              className="ink-text-action"
-              id="charSizeResetBtn"
-              disabled={characterScale === 100}
-              onClick={() => setCharacterScale(100)}
-            >
-              {t.charSizeReset}
-            </button>
-          </div>
-        </div>
-        <div className="mano-slider-wrap char-size-row">
-          <div className="mano-slider-track" aria-hidden="true">
-            <div className="mano-slider-fill" style={{ width: `${scalePct}%` }} />
-            <div className="mano-slider-knob" style={{ left: `${scalePct}%` }} />
-          </div>
-          <input
-            type="range"
-            className="mano-slider-native"
-            id="charSizeRange"
-            min={70}
-            max={130}
-            step={5}
-            value={characterScale}
-            onChange={(e) => setCharacterScale(Number(e.target.value))}
-          />
-        </div>
-        <div className="stage-mode-row char-framing-row" role="group" aria-label={t.charFramingLabel}>
-          <button
-            type="button"
-            className="ink-tab"
-            data-char-framing="full"
-            aria-pressed={characterFraming === "full"}
-            onClick={() => setCharacterFraming("full")}
-          >
-            {t.charFramingFull}
-          </button>
-          <button
-            type="button"
-            className="ink-tab"
-            data-char-framing="height"
-            aria-pressed={characterFraming === "height"}
-            onClick={() => setCharacterFraming("height")}
-          >
-            {t.charFramingHeight}
-          </button>
-        </div>
 
         <div className="ornate-divider" aria-hidden="true" />
 
@@ -270,6 +214,62 @@ export function StageSheet() {
               </button>
             );
           })}
+        </div>
+
+        <div className="ornate-divider" aria-hidden="true" />
+
+        <div className="char-size-head">
+          <label className="section-kicker char-size-label" htmlFor="charSizeRange">
+            {t.charSizeLabel}
+          </label>
+          <div className="char-size-meta">
+            <span className="char-size-value" id="charSizeValue">{characterScale}%</span>
+            <button
+              type="button"
+              className="ink-text-action"
+              id="charSizeResetBtn"
+              disabled={characterScale === 100}
+              onClick={() => setCharacterScale(100)}
+            >
+              {t.charSizeReset}
+            </button>
+          </div>
+        </div>
+        <div className="mano-slider-wrap char-size-row">
+          <div className="mano-slider-track" aria-hidden="true">
+            <div className="mano-slider-fill" style={{ width: `${scalePct}%` }} />
+            <div className="mano-slider-knob" style={{ left: `${scalePct}%` }} />
+          </div>
+          <input
+            type="range"
+            className="mano-slider-native"
+            id="charSizeRange"
+            min={70}
+            max={130}
+            step={5}
+            value={characterScale}
+            onChange={(e) => setCharacterScale(Number(e.target.value))}
+          />
+        </div>
+        <div className="stage-mode-row char-framing-row" role="group" aria-label={t.charFramingLabel}>
+          <button
+            type="button"
+            className="ink-tab"
+            data-char-framing="full"
+            aria-pressed={characterFraming === "full"}
+            onClick={() => setCharacterFraming("full")}
+          >
+            {t.charFramingFull}
+          </button>
+          <button
+            type="button"
+            className="ink-tab"
+            data-char-framing="height"
+            aria-pressed={characterFraming === "height"}
+            onClick={() => setCharacterFraming("height")}
+          >
+            {t.charFramingHeight}
+          </button>
         </div>
       </div>
     </section>

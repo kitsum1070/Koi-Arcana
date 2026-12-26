@@ -134,7 +134,7 @@ export function RescueDrawer() {
           type="button"
           className="sheet-close-sprite"
           id="closeRescueBtn"
-          aria-label={lang === "hk" ? "收起抽卡面板" : "閉じる"}
+          aria-label={t.closeRescueLabel}
           onClick={() => setRescueOpen(false)}
         />
       </div>

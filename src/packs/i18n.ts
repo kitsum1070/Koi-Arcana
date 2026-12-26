@@ -125,6 +125,7 @@ export interface CopyTable {
   toastRemoved: string;
   toastAudioOn: string;
   toastAudioOff: string;
+  toastDemoCleared: string;
   toastReset: string;
   toastExported: string;
   toastImported: string;
@@ -185,6 +186,7 @@ export interface CopyTable {
   exportBtn: string;
   importBtn: string;
   settingReset: string;
+  clearDemoBtn: string;
   resetBtn: string;
   aboutHeading: string;
   aboutCopy: string;
@@ -202,6 +204,14 @@ export interface CopyTable {
   saveShelfBtn: string;
   focusTimerDone: string;
   arcanaLabel: (roman: string) => string;
+  loadingLabel: string;
+  mainNavLabel: string;
+  closeSheetLabel: (name: string) => string;
+  closeRescueLabel: string;
+  audioMuteLabel: string;
+  audioUnmuteLabel: string;
+  interactCharLabel: (name: string) => string;
+  currentLocationLabel: string;
 }
 
 export const COPY: Record<LangCode, CopyTable> = {
@@ -344,6 +354,7 @@ export const COPY: Record<LangCode, CopyTable> = {
     toastRemoved: "已移除",
     toastAudioOn: "語音與音效已開啟",
     toastAudioOff: "已切換為靜音",
+    toastDemoCleared: "已清除示範資料",
     toastReset: "已還原示範資料",
     toastExported: "已匯出備份檔案",
     toastImported: "已載入備份資料",
@@ -424,6 +435,7 @@ export const COPY: Record<LangCode, CopyTable> = {
     exportBtn: "匯出 JSON",
     importBtn: "匯入",
     settingReset: "示範資料",
+    clearDemoBtn: "清除示範",
     resetBtn: "還原預設",
     aboutHeading: "關於 Koi-Arcana",
     aboutCopy: "把想做的長遠目標拆成 15 分鐘內的小步驟，空閒時抽一張來做。平時閃過腦海的雜事和想讀的文章也可以先放進這裏，有空再看。",
@@ -440,7 +452,15 @@ export const COPY: Record<LangCode, CopyTable> = {
     shelfAddKindLabel: "分類",
     saveShelfBtn: "收藏到書架",
     focusTimerDone: "時間到，可以標記完成了",
-    arcanaLabel: (roman) => `${roman} · 當下小事`
+    arcanaLabel: (roman) => `${roman} · 當下小事`,
+    loadingLabel: "載入中",
+    mainNavLabel: "主導覽",
+    closeSheetLabel: (name) => `關閉${name}`,
+    closeRescueLabel: "收起抽卡面板",
+    audioMuteLabel: "靜音語音與音效",
+    audioUnmuteLabel: "開啟語音與音效",
+    interactCharLabel: (name) => `與${name}互動`,
+    currentLocationLabel: "目前位置"
   },
   ja: {
     htmlLang: "ja",
@@ -581,6 +601,7 @@ export const COPY: Record<LangCode, CopyTable> = {
     toastRemoved: "削除しました",
     toastAudioOn: "ボイスと効果音をオンにしました",
     toastAudioOff: "ミュートにしました",
+    toastDemoCleared: "サンプルデータを削除しました",
     toastReset: "サンプルデータを戻しました",
     toastExported: "バックアップを書き出しました",
     toastImported: "バックアップを読み込みました",
@@ -661,6 +682,7 @@ export const COPY: Record<LangCode, CopyTable> = {
     exportBtn: "JSON 書き出し",
     importBtn: "読み込み",
     settingReset: "サンプルデータ",
+    clearDemoBtn: "サンプル削除",
     resetBtn: "初期化",
     aboutHeading: "Koi-Arcana について",
     aboutCopy: "長い目標を15分以内の小さな一歩に分けておき、空いた時間に一枚だけ引いて進めるための手帖です。ふと思いついた用事や後で読みたい記事もここに置いておけます。",
@@ -677,11 +699,272 @@ export const COPY: Record<LangCode, CopyTable> = {
     shelfAddKindLabel: "分類",
     saveShelfBtn: "書架へ置く",
     focusTimerDone: "時間です。完了を記録できます",
-    arcanaLabel: (roman) => `${roman}・いまの一歩`
+    arcanaLabel: (roman) => `${roman}・いまの一歩`,
+    loadingLabel: "読み込み中",
+    mainNavLabel: "メインナビゲーション",
+    closeSheetLabel: () => "閉じる",
+    closeRescueLabel: "閉じる",
+    audioMuteLabel: "音声をミュート",
+    audioUnmuteLabel: "音声をオンにする",
+    interactCharLabel: (name) => `${name}と話す`,
+    currentLocationLabel: "現在地"
+  },
+  en: {
+    htmlLang: "en",
+    langName: "English",
+    tabNow: "Now",
+    tabGoals: "Goals",
+    tabShelf: "Shelf",
+    rescueTrigger: "Draw a quick step",
+    ctxAnywhere: "Anywhere",
+    ctxHome: "Home",
+    capCtxAnywhere: "Anywhere",
+    capCtxHome: "At home",
+    another: "Draw another",
+    startFocus: "Start",
+    pauseFocus: "Pause",
+    resumeFocus: "Resume",
+    cancelFocus: "Close timer",
+    done: "Done",
+    goalsHeading: "Goals",
+    newGoal: "+ New goal",
+    goalsAll: "All",
+    goalsLongterm: "Long-term",
+    goalsDaily: "Daily",
+    goalsRepeat: "Repeat",
+    stepRun: "Run",
+    stepCount: (n) => `${n} left`,
+    encouragementNote: (wins) => (wins > 0 ? `${wins} small steps this month. Steady pace.` : "Start with one tiny step today."),
+    deleteBtn: "Remove",
+    editBtn: "Edit",
+    saveChangesBtn: "Save",
+    newGoalHeading: "New Goal",
+    editGoalHeading: "Edit Goal",
+    editStepHeading: "Edit Step",
+    newShelfHeading: "Add to Shelf",
+    monthlyTargetLabel: "Monthly target",
+    undoBtn: "Undo",
+    shelfHeading: "Shelf & Links",
+    newShelf: "+ Add",
+    sentToNowBadge: "In Now",
+    captureHeading: "Quick Capture",
+    capturePrompt: "What small task came to mind?",
+    capturePlaceholder: "e.g. Prep tomorrow's breakfast",
+    captureDur: "Duration",
+    captureCtx: "Place",
+    captureKind: "Type",
+    captureEnergy: "Focus",
+    energyLight: "Light",
+    energyFocus: "Focused",
+    kindOneoff: "One-off",
+    kindRepeat: "Repeat",
+    captureGoal: "Link goal (optional)",
+    noGoalLink: "No linked goal (everyday)",
+    saveCapture: "Save task",
+    stageHeading: "Companions",
+    stageModeSingle: "Solo",
+    stageModeDuo: "Duo",
+    duoFrontLabel: "Front layer",
+    duoFrontSpeaker: "Speaker",
+    duoSlotEmpty: "Pick 2nd",
+    duoSlotUnset: "Empty",
+    stageFocusSwap: (name) => `Switch to ${name}`,
+    randomCharBtn: "Random",
+    randomRoomBtn: "Random room",
+    charSizeLabel: "Portrait size",
+    charSizeReset: "Reset",
+    charFramingLabel: "Framing",
+    charFramingFull: "Full body",
+    charFramingHeight: "Match height",
+    stageCharsSec: "Characters",
+    expressionPreviewLabel: "Expression preview",
+    expressionLabels: {
+      default: "Default",
+      smile: "Smile",
+      blush: "Blush",
+      angry: "Angry",
+      surprised: "Surprised",
+      pensive: "Pensive"
+    },
+    seasonHeading: "Seasons & Log",
+    seasonTabDates: "Dates & Log",
+    seasonTabWeather: "Weather",
+    seasonTabLog: "Dialogue",
+    weatherModeLabel: "Weather mode",
+    weatherModes: {
+      auto: "Auto",
+      manual: "Manual",
+      live: "Live"
+    },
+    weatherConditions: {
+      clear: "Clear",
+      cloudy: "Cloudy",
+      rain: "Rain",
+      storm: "Storm",
+      snow: "Snow",
+      night: "Night"
+    },
+    seasonLabels: {
+      spring: "Spring",
+      summer: "Summer",
+      autumn: "Autumn",
+      winter: "Winter"
+    },
+    weatherLiveHint: "Only requests temperature and weather from Open-Meteo when pressed. No personal data or audio is sent.",
+    weatherFetchBtn: "Fetch",
+    weatherGeoBtn: "Use current location",
+    weatherFetchOk: (city, temp) => `Updated ${city} ${temp}°C`,
+    weatherFetchErr: "Could not load live weather. Keeping current setting.",
+    customDateHeading: "Important dates",
+    customDateLabelPh: "e.g. Birthday, deadline",
+    customDateMmDdPh: "MM/DD",
+    addDateBtn: "Add",
+    errBadMmDd: "Use MM/DD format (for example 03/15).",
+    daysUntilLabel: (days) => (days === 0 ? "Today" : `In ${days}d`),
+    dialogueLogEmpty: "No dialogue logged yet.",
+    dialogueReplayLabel: "Replay",
+    dialogueHistoryBtn: "Dialogue log",
+    dialogueTapHint: "Next",
+    settingsHeading: "Settings",
+    sinHeading: "Sin",
+    winsThisMonth: (n) => `${n} this month`,
+    addStepPlaceholder: "Add a step under 15 min",
+    addStepBtn: "Add step",
+    noStepsHint: "No steps yet. Add one small step under 15 minutes.",
+    errEmptyTask: "Enter a task first.",
+    errEmptyStep: "Enter a step first.",
+    errEmptyGoal: "Enter a goal name first.",
+    errEmptyShelf: "Enter a title first.",
+    errBadUrl: "URL must start with https:// or http://.",
+    noMatchTitle: "No tasks match these filters",
+    noMatchBody: "Widen the time or place, or jot down something new.",
+    widenFilter: "Show 30m · Home",
+    openCaptureAction: "Quick capture",
+    toastSaved: "Added to Now",
+    toastUpdated: "Changes saved",
+    toastDone: "Moment recorded",
+    toastSentNow: "Sent to Now",
+    toastRead: "Marked as read",
+    toastRemoved: "Removed",
+    toastAudioOn: "Audio enabled",
+    toastAudioOff: "Muted",
+    toastDemoCleared: "Example data cleared",
+    toastReset: "Defaults restored",
+    toastExported: "Backup exported",
+    toastImported: "Backup loaded",
+    toastImportErr: "Invalid backup file.",
+    seasonSub: {
+      spring: "A fresh season for small new plans.",
+      summer: "Long days. Pause for water when you can.",
+      autumn: "Cooler air. Tuck loose thoughts onto the shelf.",
+      winter: "Long nights. Keep a warm lamp nearby."
+    },
+    toastStorageFull: "Storage is full. Some changes could not be saved.",
+    goalsEmptyTabTitle: "No goals in this view",
+    goalsEmptyTabBody: "Tap New goal above or switch back to All.",
+    shareAttachedLabel: "Attached link",
+    removeShareLabel: "Remove link",
+    weatherUpdatedAt: (time) => `Updated ${time}`,
+    upcomingFestivals: "Upcoming festivals",
+    festivalTodayHeading: "Today's festival",
+    festivalStepLabel: "Today's small step",
+    festivalStepBtn: "Save this step",
+    festivalStampBtn: "Stamp seal",
+    festivalStampDone: "Stamped",
+    festivalAlbumHeading: "Seal album",
+    festivalAlbumCount: (collected, total) => `${collected} / ${total} this year`,
+    festivalStampState: (collected) => (collected ? "Stamped" : "Not stamped"),
+    festivalComing: (name, days) => `${name} in ${days} days`,
+    festivalCountShort: (days) => `${days}d`,
+    toastStampCollected: (name) => `Stamped ${name}`,
+    rescuedMoments: "Recorded moments",
+    noMomentsTitle: "No moments yet",
+    noMomentsBody: "Complete a card from Now to record it here.",
+    roomsSec: "Background",
+    shelfAll: "All",
+    shelfRead: "Read later",
+    shelfShortcut: "Shortcuts",
+    sendToNow: "Send to Now",
+    markRead: "Mark read",
+    shelfEmptyTitle: "Nothing here yet",
+    shelfEmptyBody: "Use + Add in the top right to save links or shortcuts.",
+    settingLang: "Language",
+    settingAudio: "Voice & SFX",
+    settingVol: "Voice volume",
+    settingBgm: "BGM",
+    settingBgmVol: "BGM volume",
+    settingBgmTrack: "BGM track",
+    bgmAutoLabel: "Match room",
+    bgmRandomLabel: "Random",
+    settingTouchSfx: "Touch SFX",
+    settingIdleSpeech: "Idle chatter",
+    settingSeasonFx: "Weather & season FX",
+    settingFestiveDecor: "Festival decor",
+    settingPostureSway: "Posture sway",
+    settingTouchVfx: "Touch VFX",
+    vfxLabels: {
+      petals: "Petals",
+      ink_ripple: "Ink ripple",
+      starlight: "Starlight",
+      arcane_seal: "Star chart",
+      none: "Off"
+    },
+    vfxPreviewHint: "Tap here to preview",
+    vfxPreviewOff: "Touch VFX is off",
+    vfxPreviewPlayed: (label) => `Played ${label} effect`,
+    settingDialogueStyle: "Dialogue frame",
+    dialogueStyleLabels: {
+      grimoire: "Grimoire",
+      parchment: "Parchment",
+      inkstage: "Ink page"
+    },
+    settingThemeHarmony: "Colour harmony",
+    harmonyLabels: {
+      auto_room: "Match room",
+      auto_character: "Character",
+      auto_weather: "Weather",
+      festival_gold: "Festival"
+    },
+    settingBackup: "Local backup",
+    exportBtn: "Export JSON",
+    importBtn: "Import",
+    settingReset: "Example data",
+    clearDemoBtn: "Clear demo",
+    resetBtn: "Reset defaults",
+    aboutHeading: "About Koi-Arcana",
+    aboutCopy: "Break long-term goals into steps under 15 minutes and draw one when you have a spare moment. Jot down stray errands and links to read later.",
+    generalTag: "Everyday",
+    shelfTag: "Shelf",
+    newGoalNameLabel: "Goal name",
+    newGoalPlaceholder: "e.g. Refresh portfolio",
+    newGoalCatLabel: "Category",
+    saveGoalBtn: "Create goal",
+    cancelBtn: "Cancel",
+    shelfAddTitleLabel: "Title",
+    shelfAddTitlePh: "e.g. Speaking practice notes",
+    shelfAddUrlLabel: "URL (optional)",
+    shelfAddKindLabel: "Category",
+    saveShelfBtn: "Save to shelf",
+    focusTimerDone: "Time's up. You can mark it done.",
+    arcanaLabel: (roman) => `${roman} · Quick step`,
+    loadingLabel: "Loading",
+    mainNavLabel: "Main navigation",
+    closeSheetLabel: (name) => `Close ${name}`,
+    closeRescueLabel: "Close card drawer",
+    audioMuteLabel: "Mute voice and sound",
+    audioUnmuteLabel: "Enable voice and sound",
+    interactCharLabel: (name) => `Talk to ${name}`,
+    currentLocationLabel: "Current location"
   }
 };
 
+export function langLocale(lang: LangCode): string {
+  if (lang === "hk") return "zh-HK";
+  if (lang === "ja") return "ja-JP";
+  return "en-GB";
+}
+
 export function pickText(text: LocalizedText | string, lang: LangCode): string {
   if (typeof text === "string") return text;
-  return text[lang] || text.hk;
+  return text[lang] || text.hk || text.ja;
 }

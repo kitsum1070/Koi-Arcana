@@ -49,7 +49,7 @@ export function FestivalTitleCard({ festival, lang }: { festival: TodayFestival;
   return (
     <>
       <p className="sr-only" role="status" id="festivalAnnounce">
-        {announced ? `${name}${line ? `：${line}` : ""}` : ""}
+        {announced ? `${name}${line ? `${lang === "en" ? ": " : "："}${line}` : ""}` : ""}
       </p>
       {shown && (
         <div className="festival-card" id="festivalTitleCard" data-motif={festival.motif} aria-hidden="true">

@@ -3,10 +3,10 @@ import { classifyTouchZone } from "../../data/characterReactions";
 import { useArcanaStore } from "../../data/store";
 import { resolveEffectiveWeather } from "../../data/weather";
 import { COPY, pickText } from "../../packs/i18n";
-import { CHARACTERS, ROOMS } from "../../packs/manosaba";
+import { CHARACTERS, ROOMS, resolveRoomBackground } from "../../packs/manosaba";
 import { CHARACTER_STATURE } from "../../packs/stature";
 import { resolveHarmonyPalette } from "../../packs/themes";
-import type { CharacterId, PostureId } from "../../packs/types";
+import type { CharacterId, LangCode, PostureId } from "../../packs/types";
 import { RescueDrawer } from "../rescue/RescueDrawer";
 import { DialogueBox } from "./DialogueBox";
 import { SeasonCanvas } from "./SeasonCanvas";
@@ -34,7 +34,7 @@ interface StageActorProps {
   posture: PostureId;
   blinking: boolean;
   postureSway: boolean;
-  lang: "hk" | "ja";
+  lang: LangCode;
   onInteract: (zone: ReturnType<typeof classifyTouchZone>, charId: CharacterId, clientX: number, clientY: number) => void;
   onTrail: (clientX: number, clientY: number) => void;
 }
@@ -154,7 +154,7 @@ function StageActor({
     onInteract(isKeyboard ? "body" : classifyTouchZone(relY, false), charId, clientX, clientY);
   };
 
-  const charLabel = lang === "hk" ? `與${pickText(char.name, lang)}互動` : `${pickText(char.name, lang)}と話す`;
+  const charLabel = COPY[lang].interactCharLabel(pickText(char.name, lang));
   const hitStyle = { "--char-stature": String(CHARACTER_STATURE[charId]) } as CSSProperties;
   const hitClasses = [
     "character-hit",
@@ -366,9 +366,7 @@ export function LobbyStage() {
   };
 
   const ctxText = filterCtx === "home" ? t.ctxHome : t.ctxAnywhere;
-  const audioLabel = audioEnabled
-    ? (lang === "hk" ? "靜音語音與音效" : "音声をミュート")
-    : (lang === "hk" ? "開啟語音與音效" : "音声をオンにする");
+  const audioLabel = audioEnabled ? t.audioMuteLabel : t.audioUnmuteLabel;
   const weatherLabel = t.weatherConditions[effWeather.condition];
   const dateBadgeSub = effWeather.tempC !== null ? `${effWeather.tempC}°C` : weatherLabel;
   const stageStyle = {
@@ -380,7 +378,7 @@ export function LobbyStage() {
   return (
     <div className={viewportClasses} ref={stageRef} style={stageStyle} data-festive={festiveMotif ?? undefined}>
       <div className="stage-bg-wrap" aria-hidden="true">
-        <img className="stage-bg" src={room.bg} width={1440} height={720} alt="" />
+        <img className="stage-bg" src={resolveRoomBackground(room, effWeather.isNight)} width={1440} height={720} alt="" />
         <div className={`stage-bg-scrim scrim-${effWeather.condition}`} />
         <img className="stage-ink-bottom" src="/assets/ui/bottom_ink.webp" width={960} height={220} alt="" />
       </div>
@@ -463,7 +461,7 @@ export function LobbyStage() {
             className="hud-festival-banner is-upcoming"
             id="festivalCountdown"
             data-festival={nextFestival.def.id}
-            aria-label={`${t.festivalComing(pickText(nextFestival.def.name, lang), nextFestival.daysUntil)}，${t.seasonHeading}`}
+            aria-label={`${t.festivalComing(pickText(nextFestival.def.name, lang), nextFestival.daysUntil)}${lang === "en" ? ", " : "，"}${t.seasonHeading}`}
             onClick={() => openSheet("season", "dates")}
           >
             <span className="hud-festival-name" aria-hidden="true">{pickText(nextFestival.def.name, lang)}</span>

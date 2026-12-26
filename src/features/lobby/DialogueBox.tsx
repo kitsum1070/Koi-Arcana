@@ -125,7 +125,9 @@ export function DialogueBox({ onAdvance }: Props) {
           aria-label={
             lang === "hk"
               ? `${speakerName}：${fullText}，${t.dialogueTapHint}`
-              : `${speakerName}：${fullText}、${t.dialogueTapHint}`
+              : lang === "ja"
+                ? `${speakerName}：${fullText}、${t.dialogueTapHint}`
+                : `${speakerName}: ${fullText}, ${t.dialogueTapHint}`
           }
           onClick={handleMainClick}
         >

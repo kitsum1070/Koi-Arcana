@@ -7,7 +7,7 @@ import {
   isValidMmDd,
   resolveEffectiveWeather
 } from "../../data/weather";
-import { COPY, pickText } from "../../packs/i18n";
+import { COPY, langLocale, pickText } from "../../packs/i18n";
 import { getCharacterNameColors } from "../../packs/themes";
 import { FESTIVAL_DEFS, festivalStampKey, resolveTodayFestival, upcomingFestivals } from "../../data/festivals";
 import type { LangCode, WeatherCondition, WeatherMode } from "../../packs/types";
@@ -15,7 +15,7 @@ import type { LangCode, WeatherCondition, WeatherMode } from "../../packs/types"
 const UPCOMING_FESTIVAL_ROWS = 6;
 
 function formatTodayHeading(lang: LangCode, seasonLabel: string): string {
-  const locale = lang === "hk" ? "zh-HK" : "ja-JP";
+  const locale = langLocale(lang);
   const base = new Intl.DateTimeFormat(locale, {
     month: "long",
     day: "numeric",
@@ -25,7 +25,7 @@ function formatTodayHeading(lang: LangCode, seasonLabel: string): string {
 }
 
 function formatClockStamp(ms: number, lang: LangCode): string {
-  return new Intl.DateTimeFormat(lang === "hk" ? "zh-HK" : "ja-JP", {
+  return new Intl.DateTimeFormat(langLocale(lang), {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false
@@ -136,7 +136,7 @@ export function SeasonSheet() {
         void handleCityFetch(
           pos.coords.latitude,
           pos.coords.longitude,
-          lang === "hk" ? "目前位置" : "現在地",
+          t.currentLocationLabel,
           "geo"
         );
       },
@@ -166,7 +166,7 @@ export function SeasonSheet() {
         <button
           type="button"
           className="sheet-close-sprite"
-          aria-label={lang === "hk" ? "關閉節令與足跡" : "閉じる"}
+          aria-label={t.closeSheetLabel(t.seasonHeading)}
           onClick={closeSheets}
         />
       </div>

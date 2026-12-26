@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Castle map room picker</title>
+<style>
+@font-face{font-family:Tsukushi;src:url("../public/assets/fonts/TsukushiMincho.otf")}
+*{box-sizing:border-box}
+body{margin:0;background:#262024;color:#efe5de;font-family:Tsukushi,"Noto Serif HK","Yu Mincho",serif;display:flex;flex-wrap:wrap;gap:28px 56px;justify-content:center;padding:28px 16px}
+h1{font-size:22px;font-weight:400;margin:0 0 12px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid #ebd09b;outline-offset:2px}
+.phone{width:400px;max-width:calc(100vw - 32px);height:760px;background:#0d090b;border:1px solid #57444b;overflow:hidden;display:flex;flex-direction:column}
+.head{font-size:20px;padding:16px 16px 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px}
+.grid div{height:78px;background:center/cover;border:1px solid #6d5c62;display:flex;align-items:end;padding:6px 8px;text-shadow:0 1px 3px #000,0 0 8px #000}
+.grid .on{border:2px solid #ebd09b}
+.floors{display:flex;gap:8px;padding:0 14px 12px}
+.floors button{flex:1;min-height:44px;border:1px solid #57444b;color:#c4b3aa}
+.floors [aria-pressed=true]{background:#6b1d2e;border-color:#d6ae66;color:#fff}
+.pan{overflow-x:auto;flex:none;background:#1b1417;color-scheme:dark}
+.map{position:relative;width:740px;height:474px;margin:0 12px}
+.map img{position:absolute;left:0;top:8px;width:740px}
+.spot{position:absolute;background:center/cover;border:1px solid #2c1c1f;display:grid;place-items:end center;padding:2px}
+.spot span{background:rgba(20,11,14,.82);font-size:13px;line-height:1.3;padding:1px 5px;white-space:nowrap}
+.spot[aria-pressed=true]{box-shadow:0 0 0 3px #ebd09b,0 0 18px 4px #d6ae66;z-index:1}
+.spot[aria-pressed=true] span{background:#ebd09b;color:#1a1315}
+.view{flex:1;min-height:0;background:center/cover;display:flex;align-items:end;transition:background-image .25s}
+.view p{margin:0;width:100%;padding:36px 16px 14px;font-size:24px;background:linear-gradient(transparent,rgba(8,4,6,.9))}
+</style>
+</head>
+<body>
+<section><h1>Now: a grid of pictures</h1><div class="phone"><div class="head">書齋佈景</div><div class="grid" id="grid"></div></div></section>
+<section><h1>Idea: tap a place on the castle map</h1><div class="phone"><div class="head">書齋佈景</div>
+<div class="floors" role="group" aria-label="樓層"><button data-floor="1">地下與庭園</button><button data-floor="2">二樓</button></div>
+<div class="pan" id="pan"><div class="map" id="map"></div></div>
+<div class="view" id="view"><p id="name" role="status"></p></div></div></section>
+<script>
+const R=[["sakura_library","櫻花書齋",2,59.6,40.5,18.1,46.7],["warm_cabin","暖燈木屋",1,67.6,1,9.6,11],["moonlit_attic","星夜閣樓",2,29.6,67.2,11.7,20.5],["stained_cloister","彩繪迴廊",1,60,66.5,17.4,19.5],["velvet_parlour","紅絨壁爐廳",1,29.8,61.4,11.4,17.6],["chandelier_lounge","放映娛樂室",2,8.7,27,17.2,39],["portrait_stairs","畫廊木梯",1,42,53.4,16.9,32.6],["atelier_studio","靜謐畫室",2,78.4,22.4,18,64.4],["fountain_courtyard","噴泉中庭",1,26.6,40,14.5,20.2],["manor_front","古堡正門",1,45.4,88.2,9.6,11.5],["emerald_pond","林間秘湖",1,1,91,17,16],["rainbow_meadow","虹彩花田",1,21,91,17,16],["dining_hall","燭光食堂",1,67.9,28.6,9.6,36],["guest_cabins","林間小屋",1,79,1,18,11],["witch_court","彩窗審判庭",1,78.3,21.2,18.2,57.4]];
+const H={1:423,2:377},$=(i)=>document.getElementById(i),bg=(r)=>`url(../public/assets/bgs/${r[0]}.webp)`;
+let cur=R[0],floor=2;
+function draw(center){
+  $("grid").innerHTML=R.map((r)=>`<div class="${r===cur?"on":""}" style="background-image:${bg(r)}">${r[1]}</div>`).join("");
+  $("map").innerHTML=`<img alt="" src="../../manosaba/manosaba_ui/sprites/Layout_F${floor}_1.png">`+R.filter((r)=>r[2]===floor).map((r)=>`<button class="spot" data-id="${r[0]}" aria-pressed="${r===cur}" style="left:${r[3]}%;width:${r[5]}%;top:${8+r[4]*H[floor]/100}px;height:${r[6]*H[floor]/100}px;background-image:${bg(r)}"><span>${r[1]}</span></button>`).join("");
+  document.querySelectorAll("[data-floor]").forEach((b)=>b.setAttribute("aria-pressed",+b.dataset.floor===floor));
+  $("view").style.backgroundImage=bg(cur);$("name").textContent=cur[1];
+  if(center)$("pan").scrollLeft=(cur[2]===floor?cur[3]+cur[5]/2:50)*7.4-188;
+}
+document.addEventListener("click",(e)=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.floor){floor=+b.dataset.floor;draw(true)}
+  else{cur=R.find((r)=>r[0]===b.dataset.id);draw();document.querySelector(`[data-id="${cur[0]}"]`).focus({preventScroll:true})}});
+draw(true);
+</script>
+</body>
+</html>

@@ -188,6 +188,12 @@ class SoundEngine {
     });
   }
 
+  voiceRemainingMs(): number {
+    const voice = this.activeVoice;
+    if (!voice || voice.paused || voice.ended || !Number.isFinite(voice.duration)) return 0;
+    return Math.max(0, (voice.duration - voice.currentTime) * 1000);
+  }
+
   stopVoice(): void {
     if (this.activeVoice) {
       this.activeVoice.onended = null;

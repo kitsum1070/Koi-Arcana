@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from faster_whisper import WhisperModel
@@ -75,20 +74,15 @@ def boundaries(words: list[dict], total: float, start: int, end: int) -> tuple[t
     return first, final
 
 
-def load(model_name: str, threads: int) -> None:
-    global MODEL, TOKENIZER
-    MODEL = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=threads)
-    TOKENIZER = Tokenizer(MODEL.hf_tokenizer, True, task="transcribe", language="ja")
-
-
-def locate(job: tuple[str, str, str]) -> tuple[str, list[float], str]:
-    line_id, excerpt, text = job
+def locate(
+    model: WhisperModel, tokenizer: Tokenizer, line_id: str, excerpt: str, text: str
+) -> tuple[list[float], str]:
     audio = decode_audio(str(voice_path(line_id)), sampling_rate=RATE)
     total = len(audio) / RATE
     gaps = quiet_gaps(audio)
     start = text.index(excerpt)
     end = start + len(excerpt)
-    first, final = boundaries(word_times(MODEL, TOKENIZER, audio, text), total, start, end)
+    first, final = boundaries(word_times(model, tokenizer, audio, text), total, start, end)
     note = ""
     begin, finish = 0.0, total
     if start > 0:
@@ -99,33 +93,38 @@ def locate(job: tuple[str, str, str]) -> tuple[str, list[float], str]:
         gap = snap([gap for gap in gaps if gap[0] > begin + 0.2], *final)
         finish = min(gap[1], gap[0] + TAIL) if gap else final[0]
         note += "" if gap else " no-gap-after"
-    return f"{line_id}|{excerpt}", [round(begin, 3), round(finish, 3)], note
+    return [round(begin, 3), round(finish, 3)], note
+
+
+def save(cuts: dict[str, list[float]]) -> None:
+    body = json.dumps(dict(sorted(cuts.items())), ensure_ascii=False, indent=1)
+    CUTS_PATH.write_text(body + "\n", encoding="utf-8", newline="\n")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="small")
-    parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--redo", action="store_true")
     args = parser.parse_args()
 
     spec = Spec()
     cuts = {} if args.redo or not CUTS_PATH.exists() else json.loads(CUTS_PATH.read_text(encoding="utf-8"))
     wanted = {
-        segment.key: (segment.line_id, segment.excerpt, spec.source_text(segment.line_id))
+        segment.key: segment
         for clip in spec.all_clips().values()
         for segment in clip.segments
         if spec.needs_cut(segment)
     }
     cuts = {key: value for key, value in cuts.items() if key in wanted}
-    missing = [job for key, job in wanted.items() if key not in cuts]
-    with ProcessPoolExecutor(args.workers, initializer=load, initargs=(args.model, 3)) as pool:
-        for key, span, note in pool.map(locate, missing):
-            cuts[key] = span
-            print(f"{key} {span[0]:.2f}-{span[1]:.2f}{note}", flush=True)
-    CUTS_PATH.write_text(
-        json.dumps(dict(sorted(cuts.items())), ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n"
-    )
+    missing = {key: segment for key, segment in wanted.items() if key not in cuts}
+    if missing:
+        model = WhisperModel(args.model, device="cpu", compute_type="int8", cpu_threads=8)
+        tokenizer = Tokenizer(model.hf_tokenizer, True, task="transcribe", language="ja")
+    for key, segment in missing.items():
+        cuts[key], note = locate(model, tokenizer, segment.line_id, segment.excerpt, spec.source_text(segment.line_id))
+        print(f"{key} {cuts[key][0]:.2f}-{cuts[key][1]:.2f}{note}", flush=True)
+        save(cuts)
+    save(cuts)
     print(f"{len(cuts)} excerpts, {len(missing)} newly aligned")
 
 

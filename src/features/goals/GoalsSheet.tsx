@@ -198,7 +198,7 @@ export function GoalsSheet() {
         <button
           type="button"
           className="sheet-close-sprite"
-          aria-label={lang === "hk" ? "關閉長期目標" : "閉じる"}
+          aria-label={t.closeSheetLabel(t.goalsHeading)}
           onClick={closeSheets}
         />
       </div>
@@ -335,7 +335,11 @@ export function GoalsSheet() {
                             <div className="star-node-copy">
                               <span className="star-node-title">
                                 {stepTitleText}
-                                {st.done && <span className="sr-only">（{t.done}）</span>}
+                                {st.done && (
+                                  <span className="sr-only">
+                                    {lang === "en" ? ` (${t.done})` : `（${t.done}）`}
+                                  </span>
+                                )}
                               </span>
                               <span className="star-node-meta">
                                 {st.dur}m · {st.ctx === "home" ? t.ctxHome : t.ctxAnywhere}

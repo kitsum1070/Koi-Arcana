@@ -321,6 +321,7 @@ export function resolveHarmonyPalette(
   switch (roomId) {
     case "warm_cabin":
     case "portrait_stairs":
+    case "dining_hall":
       return PALETTES.gold;
     case "moonlit_attic":
     case "atelier_studio":
@@ -328,9 +329,11 @@ export function resolveHarmonyPalette(
       return PALETTES.silver;
     case "stained_cloister":
     case "rainbow_meadow":
+    case "witch_court":
       return PALETTES.rose;
     case "fountain_courtyard":
     case "emerald_pond":
+    case "guest_cabins":
       return PALETTES.rain_slate;
     case "velvet_parlour":
     case "chandelier_lounge":

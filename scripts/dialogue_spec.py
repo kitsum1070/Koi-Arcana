@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import groupby
 from pathlib import Path
 
 from build_story_lines import VOICE_DIR, load_lines, tidy, to_hk
@@ -45,6 +46,26 @@ class Clip:
 
 def speaker_of(line_id: str) -> str:
     return re.sub(r"\d+$", "", line_id.split("_", 1)[1]).lower()
+
+
+def join_runs(turns: list[Clip]) -> list[Clip]:
+    """Turn consecutive lines by one speaker into a single clip."""
+    joined = []
+    for _, group in groupby(turns, key=lambda turn: turn.speaker):
+        run = list(group)
+        joined.append(
+            run[0]
+            if len(run) == 1
+            else Clip(
+                "-".join(turn.name for turn in run),
+                run[0].speaker,
+                run[-1].posture,
+                tuple(segment for turn in run for segment in turn.segments),
+                "".join(turn.hk for turn in run),
+                "".join(turn.ja for turn in run),
+            )
+        )
+    return joined
 
 
 def voice_path(line_id: str) -> Path:
@@ -136,8 +157,8 @@ class Spec:
         for row in self._rows("scenes.txt"):
             scene_id, _, body = (part.strip() for part in row.partition(" : "))
             a, b = scene_id.split("_")[:2]
-            turns = self._tokens(body)
-            if {turn.speaker for turn in turns} != {a, b} or scene_id in scenes:
+            turns = join_runs(self._tokens(body))
+            if {turn.speaker for turn in turns} != {a, b} or len(turns) < 3 or scene_id in scenes:
                 raise SystemExit(f"bad scene {scene_id}")
             scenes[scene_id] = ((a, b), turns)
         return scenes
@@ -154,7 +175,7 @@ class Spec:
         return solo
 
     def all_clips(self) -> dict[str, Clip]:
-        found: dict[str, Clip] = {}
+        found: dict[str, Clip] = dict(self.named)
         for _, turns in self.scenes.values():
             found.update((turn.name, turn) for turn in turns)
         for rows in self.solo.values():

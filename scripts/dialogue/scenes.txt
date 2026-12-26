@@ -18,25 +18,25 @@ ema_leia_errand : 0101Adv21 Leia007:thinking Leia008:guide Ema006:guide Ema007:t
 ema_leia_spirit : 0204Adv09 Leia005:greet 0203Adv09 Ema005:smile 0202Adv07 Leia005:smile
 ema_leia_stream : 0101Adv21 Leia003:greet 0202Adv11 Ema004:smile leia_lively
 
-ema_miria_praise : 0102Adv15 Miria006:smile Ema012:blush
-ema_miria_photo : 0203Adv07 Miria014:guide Miria015:smile Ema003:blush
-ema_miria_noise : 0102Adv11 Miria003:pensive Miria004:thinking Miria005:pensive Ema003:smile
+ema_miria_praise : ema_otsu 0102Adv15 Miria006:smile Ema012:blush
+ema_miria_photo : 0203Adv07 Miria014:smile Miria015:guide Ema003:blush miria_kind
+ema_miria_noise : 0102Adv11 Miria003:pensive Miria004:pensive Ema003:smile miria_movie
 ema_miria_movie : miria_movie 0103Adv04 Ema020:smile 0202Adv14 Miria015:guide
 
 ema_margo_reading : 0103Adv11 Ema001:thinking margo_reads Ema002:surprised Margo003:guide Ema003:blush Margo004:smile Ema004:thinking
 ema_margo_coco : 0102Adv10 Ema009:thinking Margo011:smile Ema010:surprised Margo012:guide
 ema_margo_cards : margo_look 0103Adv04 Ema020:smile margo_tarot
 
-ema_nanoka_wait : 0104Adv06 Ema013:surprised Nanoka011:default Nanoka012:default
-ema_nanoka_together : 0104Adv06 Ema016:guide Ema017:thinking Ema018:smile Nanoka015:default Nanoka016:thinking Nanoka017:guide
+ema_nanoka_wait : 0104Adv06 Ema013:guide Nanoka011:pensive Nanoka012:default ema_thanks
+ema_nanoka_together : 0104Adv06 Ema016:guide Ema018:smile Nanoka015:smile Nanoka016:smile ema_together nanoka_go
 ema_nanoka_baking : 0202Adv09 Nanoka014:blush ema_tea 0202Adv09 Nanoka016:guide
 
 ema_alisa_phone : 0102Adv24 Ema004:surprised Alisa003:guide Ema005:blush Alisa004:default
 ema_alisa_ask : 0102Adv05 Ema018:thinking Alisa007:default Ema019:guide Alisa008:surprised
 ema_alisa_snack : 0103Adv17 Alisa002:guide 0104Adv02 Ema007:smile 0104Adv03 Alisa021:blush
 
-ema_sherry_plan : 0103Adv01 Sherry003:guide Ema017:surprised Sherry004:smile Sherry005:greet Sherry006:smile
-ema_sherry_rooms : 0101Adv18 Ema014:thinking Ema015:thinking Sherry014:guide
+ema_sherry_plan : 0103Adv01 Sherry003:guide Ema017:surprised Sherry004:smile Sherry006:greet
+ema_sherry_rooms : sherry_invite 0101Adv18 Ema014:guide Ema015:pensive Sherry014:pensive
 ema_sherry_wake : 0101Adv10 Sherry001:greet Ema003:pensive sherry_weather
 
 ema_hanna_gift : 0103Adv28 Hanna001:blush Hanna002:guide Ema002:surprised Hanna003:smile ema_dolls
@@ -48,7 +48,7 @@ ema_coco_machine : 0105Adv04 Coco013:surprised Ema030:thinking Coco014:guide Ema
 ema_coco_signoff : ema_otsu coco_signoff ema_night
 
 ema_meruru_bento : 0103Adv04 Meruru004:guide Ema006:smile Meruru005:pensive Meruru006:blush Ema007:smile
-ema_meruru_care : 0101Adv34 Meruru001:pensive Ema005:smile Meruru002:blush
+ema_meruru_scrape : 0101Adv34 Meruru001:pensive Ema005:smile Meruru002:blush
 ema_meruru_walk : 0104Adv01 Meruru003:greet 0202Adv11 Ema004:smile 0104Adv01 Meruru006:smile
 
 hiro_anan_novel : 0203Adv09 Hiro006:guide Hiro007:smile AnAn007:blush AnAn008:guide Hiro008:smile
@@ -59,7 +59,7 @@ hiro_noah_tree : 0201Adv13 Hiro024:guide Noah001:thinking Noah002:greet Hiro025:
 hiro_noah_banned : 0201Adv08 Noah007:thinking Hiro010:guide Noah008:surprised Hiro011:angry
 hiro_noah_vacation : 0203Adv06 Noah008:greet Hiro003:default Noah009:smile Hiro004:guide Noah010:smile
 
-hiro_leia_stagehand : 0202Adv07 Leia005:greet Hiro006:default Leia006:smile Leia007:guide
+hiro_leia_stagehand : 0202Adv07 Leia005:greet Hiro006:thinking Leia006:smile hiro_offer
 hiro_leia_nogiveup : 0203Adv05 Leia013:greet Hiro010:default Leia014:thinking Hiro011:guide Leia015:smile Hiro012:default
 hiro_leia_rush : 0201Adv07 Hiro024:default Leia007:surprised Hiro025:guide Leia008:thinking Leia009:pensive
 
@@ -73,7 +73,7 @@ hiro_margo_escort : margo_escort hiro_able margo_glad
 
 hiro_nanoka_bush : 0202Adv09 Hiro003:surprised Nanoka001:default Hiro004:thinking Nanoka002:default Nanoka003:pensive
 hiro_nanoka_looks : 0202Adv09 Nanoka006:thinking Hiro009:guide Nanoka007:surprised Hiro010:thinking Nanoka008:smile
-hiro_nanoka_sugar : hiro_sugar 0202Adv09 Nanoka013:thinking Nanoka014:blush
+hiro_nanoka_sugar : hiro_sugar 0202Adv09 Nanoka013:thinking Nanoka014:blush 0201Adv16 Hiro004:blush
 
 hiro_alisa_nap : 0202Adv07 Alisa001:default Hiro011:thinking Alisa002:angry Hiro012:default Alisa003:angry Alisa004:default
 hiro_alisa_courtyard : 0203Adv05 Hiro001:default Alisa001:default Hiro002:guide Alisa002:angry Hiro003:thinking
@@ -81,7 +81,7 @@ hiro_alisa_deal : hiro_cooperate 0102Trial12 Alisa002:smile 0201Adv24 Hiro003:bl
 
 hiro_sherry_laundry : 0205Adv04 Hiro009:default 0203Adv08 Sherry006:smile Hiro002:default
 hiro_sherry_explore : 0201Adv21 Sherry002:greet Hiro007:default Sherry003:pensive
-hiro_sherry_soccer : 0204Adv12 Sherry001:greet Hiro013:default
+hiro_sherry_soccer : 0204Adv12 Sherry001:greet Hiro013:angry sherry_sorry
 
 hiro_hanna_chores : 0203Adv08 Hanna008:angry Hiro003:surprised Hiro004:guide Hanna009:smile Hiro005:default
 hiro_hanna_washing : 0203Trial10 Hanna005:surprised hiro_able 0203Adv08 Hanna008:angry hiro_yes
@@ -89,15 +89,15 @@ hiro_hanna_washing : 0203Trial10 Hanna005:surprised hiro_able 0203Adv08 Hanna008
 hiro_coco_studio : 0202Adv08 Coco015:greet Hiro011:thinking Coco016:smile Coco017:default Coco018:smile Hiro012:default
 hiro_coco_review : 0201Adv16 Coco005:thinking Hiro034:default Coco006:angry Hiro035:default
 
-hiro_meruru_nurse : 0201Adv14 Hiro008:guide Meruru006:blush
-hiro_meruru_delivery : 0205Adv04 Meruru001:greet Hiro009:smile
+hiro_meruru_nurse : 0201Adv14 Hiro008:guide Meruru006:blush hiro_offer
+hiro_meruru_delivery : 0205Adv04 Meruru001:pensive Hiro009:default meruru_glad
 hiro_meruru_quiet : 0201Adv14 Hiro010:thinking Meruru009:thinking Meruru010:pensive Hiro011:guide
 
 anan_noah_blank : 0203Adv06 AnAn017:pensive Noah016:thinking AnAn018:thinking Noah017:guide AnAn019:blush Noah018:smile
 anan_noah_laugh : 0202Adv20 Noah014:smile AnAn015:blush AnAn016:guide AnAn017:smile Noah015:smile
 anan_noah_prank : 0203Adv14 AnAn001:smile Noah002:smile Noah003:greet AnAn002:smile
 
-anan_leia_thunder : 0202Adv15 Leia001:surprised AnAn001:thinking
+anan_leia_thunder : 0202Adv15 Leia001:surprised AnAn001:surprised 0204Adv05 Leia005:pensive
 anan_leia_script : 0203Adv02 AnAn003:blush Leia013:smile leia_script 0203Bad01 AnAn003:blush
 anan_leia_cast : 0203Adv02 Leia020:greet 0205Trial14 AnAn003:default leia_nogiveup
 
@@ -114,7 +114,7 @@ anan_nanoka_baking : 0202Adv09 Nanoka014:blush 0201Trial12 AnAn001:thinking nano
 anan_nanoka_novel : 0203Adv06 AnAn019:blush 0102Trial08 Nanoka010:default 0203Bad01 AnAn003:blush
 
 anan_alisa_thirsty : anan_thirsty alisa_food anan_yes
-anan_alisa_curfew : 0204Adv10 Alisa002:default 0102Trial01 AnAn010:default
+anan_alisa_curfew : 0204Adv10 Alisa002:default 0102Trial01 AnAn010:default alisa_ok
 
 anan_sherry_soccer : 0204Adv01 Sherry002:greet 0203Adv06 AnAn018:thinking sherry_soccer 0205Trial14 AnAn003:default
 anan_sherry_broom : 0103Adv12 Sherry012:guide 0203Adv06 AnAn015:pensive sherry_letsgo
@@ -132,7 +132,7 @@ anan_meruru_tea : anan_thirsty 0201Adv14 Meruru011:guide anan_yes
 anan_meruru_rest : 0203Adv06 AnAn017:pensive 0102Adv06 Meruru005:greet 0102Trial01 AnAn003:default
 anan_meruru_pantry : 0103Adv15 Meruru002:surprised anan_omen 0103Adv15 Meruru003:smile
 
-noah_leia_backdrop : 0202Adv07 Leia002:guide Leia003:greet Noah001:blush
+noah_leia_backdrop : 0202Adv07 Leia002:guide Leia003:smile Noah001:blush leia_thanks
 noah_leia_acting : 0202Adv07 Leia008:surprised Noah006:smile Leia009:smile Leia010:greet Noah007:surprised
 
 noah_miria_movie : 0202Adv14 Miria012:smile Noah006:surprised Miria013:guide Noah007:default Miria014:thinking Noah008:pensive Miria015:smile
@@ -141,12 +141,12 @@ noah_miria_mischief : 0202Adv14 Miria003:smile Noah001:angry Miria004:smile Miri
 noah_margo_picture : 0201Adv20 Noah002:greet margo_cute noah_shy
 noah_margo_library : margo_books 0202Adv14 Noah007:default margo_pictures 0201Adv15 Noah006:smile
 
-noah_nanoka_magic : 0201Adv09 Nanoka001:thinking Noah002:smile Noah003:guide
+noah_nanoka_magic : noah_showoff 0201Adv09 Nanoka001:thinking Noah002:smile Noah003:greet
 noah_nanoka_sweets : 0202Adv09 Nanoka014:blush 0202Adv07 Noah005:smile 0201Adv16 Nanoka010:default
 noah_nanoka_canvas : noah_banned nanoka_asyou noah_place
 
-noah_alisa_backdrop : 0203Adv09 Noah003:smile Noah004:greet Alisa002:blush
-noah_alisa_junk : 0201Adv15 Noah003:smile Alisa013:default
+noah_alisa_backdrop : 0203Adv09 Noah004:smile Alisa002:blush noah_shy
+noah_alisa_junk : 0201Adv15 Noah003:thinking Alisa013:default 0101Adv09 Noah008:smile
 
 noah_sherry_autograph : 0101Adv10 Sherry006:greet Noah002:thinking Sherry007:smile Noah003:blush
 noah_sherry_door : 0201Adv15 Noah004:pensive sherry_detective 0201Adv17 Noah004:surprised
@@ -155,7 +155,7 @@ noah_sherry_outing : 0204Adv01 Sherry002:greet 0202Adv07 Noah005:smile sherry_le
 noah_hanna_atelier : 0201Adv17 Noah010:greet Hanna001:smile Noah011:smile
 noah_hanna_laundry : hanna_laundry 0201Adv19 Noah002:thinking 0203Adv08 Hanna007:angry
 
-noah_coco_announcement : 0201Adv19 Noah004:thinking Coco001:greet Coco002:smile Coco003:guide
+noah_coco_announcement : 0201Adv19 Noah004:thinking Coco001:greet Coco002:smile 0202Adv07 Noah005:smile 0201Adv19 Coco003:greet
 noah_coco_hiding : 0201Bad02 Noah005:smile coco_magic 0201Adv08 Noah005:surprised
 noah_coco_viral : noah_magic coco_hot 0202Adv07 Noah001:blush
 
@@ -163,7 +163,7 @@ noah_meruru_butterfly : noah_butterfly 0105Bad01 Meruru018:smile noah_shy
 noah_meruru_lunch : meruru_hungry 0101Adv07 Noah002:default meruru_worry
 noah_meruru_smile : meruru_smile 0105Adv10 Noah003:smile meruru_glad
 
-leia_miria_flying : 0202Adv05 Miria011:thinking 0202Adv07 Leia006:smile
+leia_miria_flying : 0202Adv05 Miria011:thinking 0202Adv07 Leia006:smile miria_wow
 leia_miria_star : 0202Adv07 Leia010:greet miria_beauty leia_course
 leia_miria_soaked : 0204Adv05 Leia005:pensive miria_bed leia_rest
 
@@ -173,7 +173,7 @@ leia_margo_premiere : 0203Adv09 Leia004:guide margo_event 0202Adv07 Leia005:gree
 
 leia_nanoka_play : 0202Adv02 Leia015:greet Nanoka002:default leia_nogiveup
 leia_nanoka_favour : 0202Adv17 Leia003:guide 0102Trial10 Nanoka010:blush leia_course
-leia_nanoka_stream : 0101Adv21 Leia003:greet leia_lively 0102Trial08 Nanoka010:default
+leia_nanoka_stream : 0101Adv21 Leia003:greet leia_lively 0102Trial08 Nanoka010:smile leia_thanks
 
 leia_alisa_request : 0203Adv05 Leia005:thinking Alisa006:default Leia006:pensive Alisa007:default Leia007:guide
 leia_alisa_role : 0203Adv05 Leia008:greet Alisa008:default Leia009:guide Alisa009:angry
@@ -199,24 +199,24 @@ miria_margo_escort : margo_escort miria_leave 0205Trial09 Margo022:blush
 
 miria_nanoka_baking : 0202Adv09 Nanoka014:blush miria_wow nanoka_nothing
 miria_nanoka_movie : miria_movie 0201Adv16 Nanoka010:default 0202Adv14 Miria015:smile
-miria_nanoka_cold : 0204Adv12 Miria001:pensive nanoka_go
+miria_nanoka_cold : nanoka_go 0204Adv12 Miria001:pensive nanoka_time
 
-miria_alisa_energy : alisa_head 0102Adv02 Miria005:surprised
+miria_alisa_energy : alisa_head 0102Adv02 Miria005:blush alisa_ok
 miria_alisa_snack : 0103Adv17 Alisa002:guide miria_really alisa_promise
-miria_alisa_friends : 0205Adv07 Miria003:thinking alisa_promise
+miria_alisa_friends : 0205Adv07 Miria003:smile alisa_promise miria_really
 
 miria_sherry_duo : 0102Adv06 Miria002:thinking Sherry001:smile Miria003:pensive sherry_healing
 miria_sherry_cold : sherry_soccer 0204Adv12 Miria001:pensive sherry_letsgo
 miria_sherry_games : 0204Adv01 Sherry002:greet Miria003:surprised sherry_noproblem
 
-miria_hanna_balcony : 0201Adv17 Hanna001:smile Miria001:smile
+miria_hanna_balcony : 0201Adv17 Hanna001:smile Miria001:smile hanna_sew
 miria_hanna_washday : 0202Adv14 Hanna003:pensive miria_kind 0203Adv02 Hanna008:blush
 miria_hanna_teaparty : hanna_teaparty miria_really hanna_nice
 
 miria_coco_show : 0101Adv22 Miria001:thinking Coco003:greet Miria002:surprised Coco004:guide
-miria_coco_alarm : 0102Adv14 Coco003:default Miria001:guide Miria002:smile
+miria_coco_alarm : 0102Adv14 Coco003:angry Miria001:guide coco_noask 0102Adv14 Miria002:greet
 
-miria_meruru_posture : 0102Adv02 Miria005:surprised Meruru003:pensive
+miria_meruru_posture : 0102Adv02 Miria005:blush Meruru003:pensive miria_isee
 miria_meruru_warmup : 0204Adv12 Miria001:pensive meruru_tea miria_kind
 
 margo_nanoka_baking : 0202Adv09 Nanoka014:blush 0101Trial08 Margo001:smile 0205Trial12 Nanoka030:blush
@@ -226,18 +226,18 @@ margo_alisa_cards : 0105Trial09 Margo012:default 0103Trial04 Alisa012:thinking 0
 margo_alisa_hungry : 0101Trial08 Margo001:smile alisa_food 0102Trial06 Margo016:blush
 margo_alisa_gem : margo_gem 0201Adv15 Alisa011:blush 0205Trial09 Margo022:smile
 
-margo_sherry_room : 0102Adv03 Margo002:smile Sherry003:surprised Margo003:guide Margo004:smile
+margo_sherry_room : 0102Adv03 Margo002:greet Sherry003:surprised Margo003:smile
 margo_sherry_curious : margo_look sherry_tell 0103Trial07 Margo006:smile
 
-margo_hanna_book : 0102Adv04 Margo009:guide Hanna002:smile
+margo_hanna_book : 0102Adv04 Margo009:guide Hanna002:smile margo_glad
 margo_hanna_cards : 0105Trial09 Margo012:default 0102Bad01 Hanna009:surprised Margo004:smile
 margo_hanna_sewing : hanna_sew margo_cute 0203Adv02 Hanna008:blush
 
-margo_coco_collab : 0102Adv10 Coco001:greet Margo002:pensive Margo003:guide Margo004:smile Coco002:angry
+margo_coco_collab : 0102Adv10 Coco001:greet Margo002:pensive Margo004:smile Coco002:angry
 margo_coco_fan : coco_hobby margo_goon coco_oshi
 margo_coco_money : margo_money coco_money 0205Trial09 Margo022:smile
 
-margo_meruru_patient : 0201Adv14 Margo004:smile Meruru004:guide
+margo_meruru_patient : 0201Adv14 Margo004:smile Meruru004:guide margo_thanks
 margo_meruru_gratitude : margo_meruru meruru_like margo_thanks
 margo_meruru_tea : 0205Adv06 Margo001:pensive 0101Adv30 Meruru002:guide 0102Trial06 Margo016:smile
 
@@ -255,7 +255,7 @@ nanoka_hanna_rain : 0202Adv14 Hanna003:surprised nanoka_go hanna_laundry
 
 nanoka_coco_stream : coco_watch 0205Trial10 Nanoka012:default coco_keep
 nanoka_coco_baking : 0202Adv09 Nanoka014:blush coco_hot 0205Trial12 Nanoka030:blush
-nanoka_coco_cold : 0105Adv04 Coco010:pensive nanoka_go
+nanoka_coco_cold : 0105Adv04 Coco010:pensive nanoka_go 0105Adv05 Coco001:pensive
 
 nanoka_meruru_baking : 0103Adv15 Meruru003:smile 0202Adv09 Nanoka014:blush meruru_help
 nanoka_meruru_tea : 0101Adv30 Meruru002:guide nanoka_fine meruru_worry
@@ -265,13 +265,13 @@ alisa_sherry_games : 0204Adv01 Alisa001:default Sherry006:smile Alisa002:angry A
 alisa_sherry_sulk : 0102Adv14 Sherry002:smile Alisa007:angry Sherry003:smile
 alisa_sherry_team : sherry_invite alisa_nocoop sherry_friends
 
-alisa_hanna_flame : 0204Adv01 Alisa006:smile Hanna005:guide
+alisa_hanna_flame : 0204Adv01 Alisa006:smile Hanna005:greet 0206Trial05 Alisa002:thinking
 alisa_hanna_laundry : hanna_laundry alisa_coop hanna_nice
 
 alisa_coco_dawn : 0103Adv17 Coco001:pensive alisa_whatever coco_watch
 alisa_coco_wrap : 0105Adv05 Coco001:pensive 0102Trial12 Alisa002:smile coco_otsu
 
-alisa_meruru_thanks : 0104Adv03 Meruru018:smile Alisa021:blush
+alisa_meruru_thanks : 0104Adv03 Meruru018:smile Alisa021:blush meruru_glad
 alisa_meruru_snack : meruru_hungry alisa_food meruru_thanks
 
 sherry_hanna_lunch : 0101Adv26 Hanna001:thinking Sherry001:smile Hanna002:surprised Sherry002:guide Hanna003:default
@@ -281,7 +281,7 @@ sherry_hanna_wash : 0203Adv08 Hanna001:angry Sherry001:smile Sherry002:thinking 
 sherry_coco_archive : 0101Adv32 Sherry001:thinking Coco005:default Sherry002:surprised
 sherry_coco_late : 0103Adv18 Coco001:angry sherry_sorry coco_noisy
 
-sherry_meruru_praise : 0101Adv14 Sherry002:smile Meruru003:blush
+sherry_meruru_praise : 0101Adv14 Sherry002:smile Meruru003:blush sherry_friends
 sherry_meruru_guard : 0101Adv30 Meruru001:surprised Sherry001:greet Meruru002:guide Sherry002:smile
 sherry_meruru_picnic : 0103Adv01 Sherry011:greet Meruru007:blush Sherry012:smile
 
@@ -289,7 +289,7 @@ hanna_coco_live : 0201Adv05 Coco001:greet Hanna001:thinking Coco002:angry Hanna0
 hanna_coco_self : 0201Adv05 Hanna003:thinking Coco005:default Hanna004:surprised Coco006:angry
 
 hanna_meruru_pantry : 0103Adv15 Meruru003:smile Hanna009:guide Meruru004:greet
-hanna_meruru_leave : hanna_meruru 0101Adv21 Meruru002:surprised
+hanna_meruru_leave : hanna_meruru 0101Adv21 Meruru002:blush hanna_breakfast
 hanna_meruru_teaparty : meruru_tea hanna_teaparty meruru_face
 
 coco_meruru_sleep : 0102Adv14 Coco001:pensive Meruru001:thinking Coco003:default Meruru003:pensive

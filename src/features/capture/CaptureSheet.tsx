@@ -77,7 +77,7 @@ export function CaptureSheet() {
         <button
           type="button"
           className="sheet-close-sprite"
-          aria-label={lang === "hk" ? "關閉隨手記下" : "閉じる"}
+          aria-label={t.closeSheetLabel(t.captureHeading)}
           onClick={closeSheets}
         />
       </div>

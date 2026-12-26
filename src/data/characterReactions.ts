@@ -1,4 +1,5 @@
 import type { SfxKind } from "../audio/soundEngine";
+import { pickText } from "../packs/i18n";
 import type { CharacterPack, LangCode, ReactionCategory, VoiceLine, WeatherCondition } from "../packs/types";
 
 export type TouchZone = "head" | "face" | "body";
@@ -39,7 +40,7 @@ function pickNonRepeating(
     return { posture: "default", audio: fallbackAudio, text: { hk: "……", ja: "……" } };
   }
   if (pool.length === 1) return pool[0];
-  const filtered = pool.filter((l) => l.text[lang] !== lastText);
+  const filtered = pool.filter((l) => pickText(l.text, lang) !== lastText);
   const src = filtered.length > 0 ? filtered : pool;
   return src[Math.abs(seed) % src.length];
 }
@@ -84,7 +85,7 @@ export function resolveReaction(
         ...prev,
         pokeTimestamps: recentPokes,
         patCount: prev.patCount + 1,
-        lastLineText: picked.text[lang]
+        lastLineText: pickText(picked.text, lang)
       }
     };
   }
@@ -102,7 +103,7 @@ export function resolveReaction(
         nextState: {
           ...prev,
           pokeTimestamps: [],
-          lastLineText: picked.text[lang]
+          lastLineText: pickText(picked.text, lang)
         }
       };
     }
@@ -117,7 +118,7 @@ export function resolveReaction(
       nextState: {
         ...prev,
         pokeTimestamps: updatedPokes,
-        lastLineText: picked.text[lang]
+        lastLineText: pickText(picked.text, lang)
       }
     };
   }
@@ -138,7 +139,7 @@ export function resolveReaction(
           ...prev,
           pokeTimestamps: recentPokes,
           idleTurn: nextTurn,
-          lastLineText: picked.text[lang]
+          lastLineText: pickText(picked.text, lang)
         }
       };
     }
@@ -155,7 +156,7 @@ export function resolveReaction(
       ...prev,
       pokeTimestamps: recentPokes,
       idleTurn: nextTurn,
-      lastLineText: picked.text[lang]
+      lastLineText: pickText(picked.text, lang)
     }
   };
 }
@@ -186,12 +187,12 @@ export function resolveAmbientLine(
   if (roll < seasonalChance) {
     const category = weatherToCategory(weather, hour, isFestivalToday);
     const pool = char.reactionLines[category];
-    const fresh = pool?.filter((l) => l.text[lang] !== prev.lastLineText) ?? [];
+    const fresh = pool?.filter((l) => pickText(l.text, lang) !== prev.lastLineText) ?? [];
     if (fresh.length > 0) {
       const line = fresh[seed % fresh.length];
-      return { category, line, nextState: { ...prev, lastLineText: line.text[lang] } };
+      return { category, line, nextState: { ...prev, lastLineText: pickText(line.text, lang) } };
     }
   }
   const line = pickNonRepeating([...storyLines, ...char.lines], prev.lastLineText, lang, seed, fallbackAudio);
-  return { category: "idle", line, nextState: { ...prev, lastLineText: line.text[lang] } };
+  return { category: "idle", line, nextState: { ...prev, lastLineText: pickText(line.text, lang) } };
 }

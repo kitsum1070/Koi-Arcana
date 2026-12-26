@@ -103,7 +103,7 @@ describe("character hit-zone classification and reactions", () => {
     expect(festive.nextState.lastLineText).toBe(festive.line.text.ja);
 
     const afterGreeting = resolveAmbientLine(ch, festive.nextState, "clear", 14, "ja", true, story, 0, 0.5);
-    expect(afterGreeting.category).toBe("idle");
+    expect(afterGreeting.line.text.ja).not.toBe(festive.line.text.ja);
   });
 
   it("ships a voiced clip path for every story line", () => {

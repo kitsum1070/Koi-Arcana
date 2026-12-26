@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room music</title>
+<style>
+@font-face{font-family:Tsukushi;src:url("../public/assets/fonts/TsukushiMincho.otf")}
+:root{color-scheme:dark;--void:#0d090b;--panel:#171114;--line:#3a2c31;--text:#efe5de;--mid:#c4b3aa;--gold:#d6ae66;--rose:#d48b99;--accent:#9b3247}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--void);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,sans-serif;display:grid;grid-template:minmax(0,1fr) auto/280px minmax(0,1fr);height:100vh}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid var(--line);padding:6px 12px}
+button:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h1,h2,.rn{font-family:Tsukushi,"Noto Serif HK","Yu Mincho",serif;font-weight:400;margin:0}
+nav{overflow:auto;min-width:0;border-right:1px solid var(--line);background:var(--panel)}
+nav h1{font-size:20px;padding:16px 16px 10px}
+.room{display:grid;grid-template-columns:84px 1fr;gap:10px;width:100%;text-align:left;border:0;border-left:3px solid transparent;padding:7px 12px 7px 13px;align-items:center}
+.room:hover{background:#21181c}
+.room[aria-current=true]{background:#2a1c21;border-left-color:var(--gold)}
+.room img{width:84px;height:48px;object-fit:cover;display:block}
+.rn{display:block;font-size:15px;line-height:1.3}
+.rt{display:block;font-size:12.5px;color:var(--mid)}
+.rt.set{color:var(--gold)}
+main{overflow:auto;min-width:0}
+.hero{position:sticky;top:0;z-index:1;height:min(38vh,360px);background:#000 center/cover;display:flex;align-items:flex-end}
+.hero>div{width:100%;padding:40px 24px 14px;background:linear-gradient(transparent,rgba(8,4,6,.9));display:flex;gap:16px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+.hero h2{font-size:27px;line-height:1.25}
+.hero p{margin:2px 0 0;color:var(--mid)}
+.hero button{background:rgba(13,9,11,.7)}
+.filters{display:flex;flex-wrap:wrap;gap:8px 20px;padding:16px 24px 8px}
+.filters div{display:flex;align-items:center}
+.filters span{color:var(--mid);margin-right:8px}
+.filters button+button{border-left:0}
+.filters button[aria-pressed=true]{background:var(--accent);border-color:var(--accent)}
+ul{list-style:none;margin:0;padding:0 24px 24px}
+li{display:grid;grid-template-columns:40px minmax(150px,1fr) 150px 52px auto;gap:14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+li .play{width:40px;height:40px;padding:0;display:grid;place-items:center}
+li .play svg{width:16px;height:16px;fill:currentColor}
+li.on .play{background:var(--gold);color:#1a1315;border-color:var(--gold)}
+li small{display:block;color:var(--mid);font-size:13px}
+li small b{font-weight:400;color:var(--rose)}
+.mood,.len{color:var(--mid);font-variant-numeric:tabular-nums}
+.use{min-width:132px}
+.use[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1a1315}
+footer{grid-column:1/-1;border-top:1px solid var(--line);background:var(--panel);display:flex;gap:12px 22px;align-items:center;padding:10px 16px;flex-wrap:wrap}
+#now{min-width:170px}
+#seek{flex:1 1 120px;min-width:0}
+input[type=range]{accent-color:var(--gold);min-width:90px}
+label{display:flex;gap:8px;align-items:center;color:var(--mid)}
+.go{background:var(--accent);border-color:var(--accent)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--gold);padding:22px;width:min(560px,92vw)}
+dialog::backdrop{background:rgba(5,2,4,.75)}
+textarea{width:100%;height:330px;background:var(--void);border:1px solid var(--line);padding:10px;font:13px/1.5 Consolas,monospace;margin:12px 0}
+dialog menu{display:flex;gap:10px;justify-content:flex-end;margin:0;padding:0}
+@media(max-width:760px){body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}nav{display:flex;border:0}nav h1{display:none}nav #rooms{min-width:0}.room{flex:0 0 150px;width:150px;grid-template-columns:1fr;border-left:0;border-bottom:3px solid transparent}.room img{width:100%}.room[aria-current=true]{border-bottom-color:var(--gold)}.hero{height:200px}li{grid-template-columns:40px 1fr auto}.mood,.len{display:none}.use{min-width:0}.filters,ul{padding-left:14px;padding-right:14px}.filters button{padding:6px 8px}footer{padding:8px 14px}}
+</style>
+</head>
+<body>
+<nav aria-label="Rooms"><h1>Room music</h1><div id="rooms" style="display:contents"></div></nav>
+<main>
+  <section class="hero" id="hero"><div><div><h2 id="title"></h2><p id="state"></p></div><button id="next">Next room without a choice</button></div></section>
+  <div class="filters">
+    <div role="group" aria-label="Pace"><span>Pace</span><button data-f="pace" data-v="">All</button><button data-f="pace" data-v="calm">Calm</button><button data-f="pace" data-v="medium">Medium</button><button data-f="pace" data-v="lively">Lively</button></div>
+    <div role="group" aria-label="Tone"><span>Tone</span><button data-f="tone" data-v="">All</button><button data-f="tone" data-v="bright">Bright</button><button data-f="tone" data-v="neutral">Neutral</button><button data-f="tone" data-v="dark">Dark</button></div>
+  </div>
+  <ul id="list"></ul>
+</main>
+<footer>
+  <span id="now" role="status">Nothing playing</span>
+  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track">
+  <label>Volume <input id="vol" type="range" min="0" max="100" value="60"></label>
+  <span id="count"></span>
+  <button class="go" id="done">Copy my choices</button>
+</footer>
+<dialog id="out" aria-labelledby="outh"><h2 id="outh">Your choices</h2><textarea id="text" readonly aria-label="Your choices as text"></textarea><menu><button id="clear">Clear all choices</button><button id="close">Close</button></menu></dialog>
+<script>
+const TRACKS=[{"id": "001_001", "sec": 182, "pace": "calm", "tone": "bright", "lufs": -25.0, "name": "Manor Music Box"}, {"id": "002_001", "sec": 228, "pace": "medium", "tone": "bright", "lufs": -18.9, "name": "Warm Afternoon"}, {"id": "003_001", "sec": 343, "pace": "lively", "tone": "dark", "lufs": -16.1, "name": ""}, {"id": "004_001", "sec": 227, "pace": "lively", "tone": "dark", "lufs": -16.2, "name": "Tea Time"}, {"id": "005_001", "sec": 290, "pace": "medium", "tone": "dark", "lufs": -21.6, "name": ""}, {"id": "006_001", "sec": 130, "pace": "medium", "tone": "bright", "lufs": -17.3, "name": ""}, {"id": "007_001", "sec": 315, "pace": "lively", "tone": "bright", "lufs": -20.1, "name": ""}, {"id": "008_001", "sec": 404, "pace": "lively", "tone": "bright", "lufs": -18.8, "name": ""}, {"id": "008_002", "sec": 404, "pace": "lively", "tone": "bright", "lufs": -16.9, "name": ""}, {"id": "009_001", "sec": 207, "pace": "calm", "tone": "neutral", "lufs": -31.4, "name": "Quiet Piano"}, {"id": "010_001", "sec": 242, "pace": "medium", "tone": "neutral", "lufs": -21.8, "name": ""}, {"id": "011_001", "sec": 178, "pace": "medium", "tone": "dark", "lufs": -22.2, "name": ""}, {"id": "012_001", "sec": 257, "pace": "lively", "tone": "neutral", "lufs": -16.8, "name": ""}, {"id": "013_001", "sec": 257, "pace": "lively", "tone": "neutral", "lufs": -14.8, "name": ""}, {"id": "014_001", "sec": 257, "pace": "lively", "tone": "neutral", "lufs": -15.7, "name": ""}, {"id": "015_001", "sec": 260, "pace": "lively", "tone": "neutral", "lufs": -18.6, "name": ""}, {"id": "015_002", "sec": 260, "pace": "lively", "tone": "bright", "lufs": -18.3, "name": ""}, {"id": "016_001", "sec": 257, "pace": "lively", "tone": "neutral", "lufs": -16.1, "name": ""}, {"id": "017_001", "sec": 285, "pace": "calm", "tone": "neutral", "lufs": -29.1, "name": "Starlit Guitar"}, {"id": "018_001", "sec": 152, "pace": "medium", "tone": "neutral", "lufs": -26.2, "name": ""}, {"id": "019_001", "sec": 240, "pace": "calm", "tone": "bright", "lufs": -28.0, "name": ""}, {"id": "020_001", "sec": 111, "pace": "medium", "tone": "dark", "lufs": -22.9, "name": ""}, {"id": "021_001", "sec": 160, "pace": "calm", "tone": "neutral", "lufs": -28.4, "name": ""}, {"id": "022_001", "sec": 226, "pace": "medium", "tone": "dark", "lufs": -20.8, "name": ""}, {"id": "023_001", "sec": 146, "pace": "medium", "tone": "neutral", "lufs": -20.7, "name": ""}, {"id": "024_001", "sec": 267, "pace": "medium", "tone": "dark", "lufs": -26.8, "name": ""}, {"id": "025_001", "sec": 281, "pace": "lively", "tone": "bright", "lufs": -20.7, "name": ""}, {"id": "026_001", "sec": 169, "pace": "calm", "tone": "neutral", "lufs": -27.7, "name": ""}, {"id": "026_002", "sec": 169, "pace": "medium", "tone": "dark", "lufs": -23.5, "name": ""}, {"id": "028_001", "sec": 199, "pace": "calm", "tone": "dark", "lufs": -25.3, "name": "Moonlit Harp"}, {"id": "029_001", "sec": 245, "pace": "medium", "tone": "bright", "lufs": -22.2, "name": ""}, {"id": "030_001", "sec": 154, "pace": "medium", "tone": "bright", "lufs": -18.0, "name": ""}, {"id": "031_001", "sec": 231, "pace": "medium", "tone": "dark", "lufs": -17.3, "name": ""}, {"id": "032_001", "sec": 366, "pace": "medium", "tone": "neutral", "lufs": -22.1, "name": ""}, {"id": "033_001", "sec": 156, "pace": "lively", "tone": "dark", "lufs": -18.2, "name": ""}, {"id": "034_001", "sec": 118, "pace": "medium", "tone": "bright", "lufs": -22.1, "name": ""}, {"id": "034_002", "sec": 118, "pace": "medium", "tone": "bright", "lufs": -22.1, "name": ""}, {"id": "035_001", "sec": 232, "pace": "calm", "tone": "dark", "lufs": -22.8, "name": ""}, {"id": "036_001", "sec": 230, "pace": "medium", "tone": "neutral", "lufs": -16.4, "name": ""}, {"id": "037_001", "sec": 274, "pace": "lively", "tone": "dark", "lufs": -18.9, "name": ""}, {"id": "037_002", "sec": 274, "pace": "lively", "tone": "neutral", "lufs": -18.1, "name": ""}, {"id": "038_001", "sec": 179, "pace": "lively", "tone": "neutral", "lufs": -22.2, "name": ""}, {"id": "038_002", "sec": 179, "pace": "lively", "tone": "neutral", "lufs": -22.1, "name": ""}, {"id": "039_001", "sec": 233, "pace": "medium", "tone": "dark", "lufs": -22.3, "name": ""}, {"id": "039_002", "sec": 233, "pace": "lively", "tone": "dark", "lufs": -17.9, "name": ""}, {"id": "040_001", "sec": 85, "pace": "calm", "tone": "dark", "lufs": -32.8, "name": ""}, {"id": "041_001", "sec": 173, "pace": "lively", "tone": "dark", "lufs": -15.1, "name": ""}, {"id": "042_001", "sec": 232, "pace": "calm", "tone": "bright", "lufs": -29.5, "name": ""}, {"id": "042_002", "sec": 232, "pace": "calm", "tone": "bright", "lufs": -28.6, "name": ""}, {"id": "043_001", "sec": 226, "pace": "lively", "tone": "dark", "lufs": -15.6, "name": ""}, {"id": "043_002", "sec": 226, "pace": "lively", "tone": "neutral", "lufs": -14.6, "name": ""}, {"id": "044_001", "sec": 233, "pace": "calm", "tone": "dark", "lufs": -23.8, "name": ""}, {"id": "045_001", "sec": 99, "pace": "medium", "tone": "neutral", "lufs": -22.7, "name": ""}, {"id": "045_002", "sec": 99, "pace": "medium", "tone": "neutral", "lufs": -21.7, "name": ""}, {"id": "048_001", "sec": 300, "pace": "lively", "tone": "dark", "lufs": -15.4, "name": ""}, {"id": "049_001", "sec": 88, "pace": "calm", "tone": "bright", "lufs": -36.8, "name": ""}, {"id": "049_002", "sec": 205, "pace": "calm", "tone": "dark", "lufs": -21.2, "name": ""}];
+const ROOMS=[{"id": "sakura_library", "hk": "櫻花書齋", "en": "Sakura Library", "now": "001_001", "pick": ["001_001", "019_001", "009_001"], "night": false}, {"id": "warm_cabin", "hk": "暖燈木屋", "en": "Warm Cabin", "now": "002_001", "pick": ["042_002", "017_001", "002_001"], "night": false}, {"id": "moonlit_attic", "hk": "星夜閣樓", "en": "Moonlit Attic", "now": "028_001", "pick": ["028_001", "019_001", "049_001"], "night": false}, {"id": "stained_cloister", "hk": "彩繪迴廊", "en": "Stained Cloister", "now": "009_001", "pick": ["028_001", "021_001", "010_001"], "night": true}, {"id": "velvet_parlour", "hk": "紅絨壁爐廳", "en": "Velvet Parlour", "now": "002_001", "pick": ["005_001", "035_001", "011_001"], "night": false}, {"id": "chandelier_lounge", "hk": "放映娛樂室", "en": "Screening Lounge", "now": "004_001", "pick": ["002_001", "015_002", "007_001"], "night": false}, {"id": "portrait_stairs", "hk": "畫廊木梯", "en": "Portrait Stairs", "now": "001_001", "pick": ["001_001", "005_001", "032_001"], "night": false}, {"id": "atelier_studio", "hk": "靜謐畫室", "en": "Quiet Atelier", "now": "009_001", "pick": ["009_001", "042_001", "044_001"], "night": true}, {"id": "fountain_courtyard", "hk": "噴泉中庭", "en": "Fountain Courtyard", "now": "004_001", "pick": ["001_001", "034_001", "007_001"], "night": true}, {"id": "manor_front", "hk": "古堡正門", "en": "Manor Front", "now": "017_001", "pick": ["007_001", "002_001", "008_001"], "night": true}, {"id": "emerald_pond", "hk": "林間秘湖", "en": "Forest Pond", "now": "017_001", "pick": ["042_001", "019_001", "001_001"], "night": true}, {"id": "rainbow_meadow", "hk": "虹彩花田", "en": "Rainbow Meadow", "now": "004_001", "pick": ["030_001", "034_001", "008_002"], "night": false}, {"id": "dining_hall", "hk": "燭光食堂", "en": "Candlelit Dining Hall", "now": "004_001", "pick": ["002_001", "030_001", "010_001"], "night": false}, {"id": "guest_cabins", "hk": "林間小屋", "en": "Forest Cabins", "now": "002_001", "pick": ["008_002", "007_001", "030_001"], "night": true}, {"id": "witch_court", "hk": "彩窗審判庭", "en": "Stained-glass Court", "now": "001_001", "pick": ["012_001", "010_001", "031_001"], "night": false}];
+const KEY="room-music-choices",TARGET=-29;
+const $=(id)=>document.getElementById(id);
+const PLAY='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>',STOP='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg>';
+let choice={};
+try{choice=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+let room=ROOMS[0],track=null;
+const filter={pace:"",tone:""};
+const audio=new Audio();audio.loop=true;audio.preload="none";
+const byId=(id)=>TRACKS.find((t)=>t.id===id);
+const label=(t)=>"Track "+t.id.replace("_001","").replace("_00","-");
+const cap=(s)=>s[0].toUpperCase()+s.slice(1);
+const clock=(s)=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(choice))}catch{}};
+function level(){if(track)audio.volume=Math.min(1,10**((TARGET-track.lufs)/20))*$("vol").value/100}
+function drawRooms(){
+  $("rooms").innerHTML=ROOMS.map((r)=>{const c=choice[r.id];return `<button class="room" data-room="${r.id}" aria-current="${r===room}"><img src="../public/assets/bgs/${r.id}.webp" alt=""><span><span class="rn">${r.hk}</span><span class="rt${c?" set":""}">${c?label(byId(c)):r.en}</span></span></button>`}).join("");
+  $("count").textContent=`${Object.keys(choice).length} of ${ROOMS.length} rooms chosen`;
+}
+function drawHero(){
+  $("hero").style.backgroundImage=`url("../public/assets/bgs/${room.id}.webp")`;
+  $("title").textContent=`${room.hk}  ${room.en}`;
+  const c=choice[room.id];
+  $("state").textContent=c?`Your choice: ${label(byId(c))}`:`Plays ${label(byId(room.now))} now`;
+}
+function drawList(){
+  const rank=(t)=>t.id===room.now?0:room.pick.includes(t.id)?1:2;
+  const shown=TRACKS.filter((t)=>(!filter.pace||t.pace===filter.pace)&&(!filter.tone||t.tone===filter.tone)).sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id));
+  $("list").innerHTML=shown.length?shown.map((t)=>{
+    const on=track===t&&!audio.paused,set=choice[room.id]===t.id;
+    const tags=[t.id===room.now&&"In the app now",room.pick.includes(t.id)&&"Suggested"].filter(Boolean).join(", ");
+    return `<li class="${on?"on":""}"><button class="play" data-play="${t.id}" aria-label="${on?"Pause":"Play"} ${label(t)}">${on?STOP:PLAY}</button><span>${label(t)}${t.name?`, ${t.name}`:""}${tags?`<small><b>${tags}</b></small>`:""}</span><span class="mood">${cap(t.pace)}, ${t.tone}</span><span class="len">${clock(t.sec)}</span><button class="use" data-use="${t.id}" aria-pressed="${set}" aria-label="${set?"Remove":"Use"} ${label(t)}">${set?"Chosen":"Use here"}</button></li>`}).join(""):"<li><span></span><span>No track has this pace and tone. Pick All in one of the filters.</span></li>";
+  document.querySelectorAll("[data-f]").forEach((b)=>b.setAttribute("aria-pressed",filter[b.dataset.f]===b.dataset.v));
+}
+function draw(){
+  const a=document.activeElement?.dataset??{},hit=Object.keys(a).find((k)=>["room","play","use"].includes(k)),val=hit&&a[hit];
+  drawRooms();drawHero();drawList();
+  if(hit)document.querySelector(`[data-${hit}="${val}"]`)?.focus({preventScroll:true});
+}
+function play(t){
+  if(track===t&&!audio.paused){audio.pause();return}
+  if(track!==t){track=t;audio.src=`../../manosaba/manosaba_audio/bgm/Bgm_${t.id}_Loop.flac`;level()}
+  audio.play().catch(()=>{$("now").textContent=`${label(t)} could not be opened. Keep this page in its docs folder.`});
+}
+const go=(r)=>{room=r;draw();document.querySelector("main").scrollTop=0;document.querySelector('[aria-current="true"]').scrollIntoView({block:"nearest",inline:"nearest"})};
+document.addEventListener("click",(e)=>{
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.room)go(ROOMS.find((r)=>r.id===d.room));
+  else if(d.play)play(byId(d.play));
+  else if(d.use){if(choice[room.id]===d.use)delete choice[room.id];else choice[room.id]=d.use;save();draw()}
+  else if(d.f){filter[d.f]=d.v;drawList()}
+});
+$("next").onclick=()=>{const i=ROOMS.indexOf(room);const r=[...ROOMS.slice(i+1),...ROOMS.slice(0,i+1)].find((r)=>!choice[r.id]);if(r)go(r);else $("done").focus()};
+audio.onplay=audio.onpause=()=>{$("now").textContent=audio.paused?`${label(track)} paused`:`Playing ${label(track)}`;drawList()};
+audio.ontimeupdate=()=>{if(audio.duration&&document.activeElement!==$("seek"))$("seek").value=audio.currentTime/audio.duration*1000};
+$("seek").oninput=()=>{if(audio.duration)audio.currentTime=$("seek").value/1000*audio.duration};
+$("seek").onchange=()=>$("seek").blur();
+$("vol").oninput=level;
+$("done").onclick=async()=>{
+  $("text").value="Room music choices\n"+ROOMS.map((r)=>`${r.id}: ${choice[r.id]?"Bgm_"+choice[r.id]:"keep"}`).join("\n");
+  $("out").showModal();$("text").select();
+  let ok=false;try{await navigator.clipboard.writeText($("text").value);ok=true}catch{ok=document.execCommand("copy")}
+  $("outh").textContent=ok?"Your choices are copied":"Select the text and copy it";
+};
+$("close").onclick=()=>$("out").close();
+$("clear").onclick=()=>{if(confirm("Clear the choices for every room?")){choice={};save();draw();$("out").close()}};
+draw();
+</script>
+</body>
+</html>

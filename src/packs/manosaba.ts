@@ -5,15 +5,19 @@ import type {
   CharacterId,
   CharacterPack,
   PostureId,
+  ReactionCategory,
   RoomId,
-  RoomPack
+  RoomPack,
+  VoiceLine
 } from "./types";
+import { SOLO_LINES } from "./soloLines";
+import { STORY_LINES } from "./storyLines";
 
 function makePostureUrl(id: CharacterId): (posture: PostureId) => string {
   return (posture) => `/assets/chars/${id}_${posture}.webp`;
 }
 
-export const CHARACTERS: Record<CharacterId, CharacterPack> = {
+const BASE_CHARACTERS: Record<CharacterId, CharacterPack> = {
   ema: {
     id: "ema",
     prisonerNo: "No. 658",
@@ -39,34 +43,23 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "smile", category: "headpat", audio: "/assets/audio/voice/ema_06.ogg", text: { hk: "謝謝你願意告訴我。", ja: "ありがとう話してくれて。" } }
       ],
       poke_surprised: [
-        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/ema_08.ogg", text: { hk: "欸……！", ja: "えっ……！" } },
-        { posture: "blush", category: "poke_surprised", audio: "/assets/audio/voice/ema_s3.ogg", text: { hk: "哇，嚇我一跳！怎麼突然戳過來呀？", ja: "わっ、びっくりした！ どうしたの急に？" } }
+        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/ema_08.ogg", text: { hk: "欸……！", ja: "えっ……！" } }
       ],
       poke_angry: [
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/ema_09.ogg", text: { hk: "這個，是不可以說出來的啦……。", ja: "それ、言っちゃダメなやつ……。" } },
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/ema_s4.ogg", text: { hk: "唔……再這樣惡作劇我會生氣的喔！", ja: "もうっ、そんなに突ついたら怒るからね！" } }
+        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/ema_09.ogg", text: { hk: "這個，是不可以說出來的啦……。", ja: "それ、言っちゃダメなやつ……。" } }
       ],
       rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/ema_10.ogg", text: { hk: "不過……我好像也看見下雨了，雖然只下了一陣子……", ja: "でも……ボクも雨が降ってるのは見た気がする。少しの間だったけど……。" } },
-        { posture: "guide", category: "rain", audio: "/assets/audio/voice/ema_s2.ogg", text: { hk: "出門記得帶把傘呀。淋濕會感冒的。", ja: "出かけるときは傘を忘れないでね。" } }
+        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/ema_10.ogg", text: { hk: "不過……我好像也看見下雨了，雖然只下了一陣子……", ja: "でも……ボクも雨が降ってるのは見た気がする。少しの間だったけど……。" } }
       ],
       cold: [
-        { posture: "pensive", category: "cold", audio: "/assets/audio/voice/ema_11.ogg", text: { hk: "真的在下雪呢……為甚麼只有這裏……", ja: "やっぱり雪が降ってる……ここだけどうして……。" } },
-        { posture: "smile", category: "cold", audio: "/assets/audio/voice/ema_s1.ogg", text: { hk: "這麼冷的天氣，喝杯暖暖的東西再開始吧。", ja: "寒い日は、温かい飲み物でも飲みながらゆっくりやろう。" } }
+        { posture: "pensive", category: "cold", audio: "/assets/audio/voice/ema_11.ogg", text: { hk: "真的在下雪呢……為甚麼只有這裏……", ja: "やっぱり雪が降ってる……ここだけどうして……。" } }
       ],
       night: [
-        { posture: "guide", category: "night", audio: "/assets/audio/voice/ema_12.ogg", text: { hk: "那是甚麼香草？自己摘香草來泡茶真厲害。", ja: "それってなんのハーブ？すごいよね、ハーブを摘んでお茶淹れられるなんて。" } },
-        { posture: "smile", category: "night", audio: "/assets/audio/voice/ema_s2.ogg", text: { hk: "今天辛苦了。先歇一歇也沒關係的。", ja: "今日も一日おつかれさま。少し休んでもいいんだよ。" } }
+        { posture: "guide", category: "night", audio: "/assets/audio/voice/ema_12.ogg", text: { hk: "那是甚麼香草？自己摘香草來泡茶真厲害。", ja: "それってなんのハーブ？すごいよね、ハーブを摘んでお茶淹れられるなんて。" } }
       ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/ema_s1.ogg", text: { hk: "早安！今天也順順地走一小步就好。", ja: "おはよう！ 今日もひとつずつ進めていこうね。" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/ema_s1.ogg", text: { hk: "天氣看起來好舒服！趁有空抽一張小卡吧。", ja: "なんだかいい天気だね！ 空いた時間に一枚引いてみよう。" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/ema_s1.ogg", text: { hk: "今天好像很特別呢，一起好好過吧！", ja: "特別な日だね！ のんびり楽しもうね。" } }
-      ]
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 2,
     swapLineIdx: 1,
@@ -97,35 +90,23 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "smile", category: "headpat", audio: "/assets/audio/voice/hiro_04.ogg", text: { hk: "……謝謝。禮數應該要好好表達才對。", ja: "……ありがとう。礼は正しく伝えるべきだろうな。" } }
       ],
       poke_surprised: [
-        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/hiro_08.ogg", text: { hk: "嘩！？", ja: "うわっ！？" } },
-        { posture: "blush", category: "poke_surprised", audio: "/assets/audio/voice/hiro_s3.ogg", text: { hk: "……喂，別突然靠得太近。", ja: "……っ、急に顔を近づけるな。" } }
+        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/hiro_08.ogg", text: { hk: "嘩！？", ja: "うわっ！？" } }
       ],
       poke_angry: [
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/hiro_09.ogg", text: { hk: "……並不是甚麼都要發脾氣。只是問題還沒解決而已。", ja: "……なんでも怒るわけじゃない。ただ問題は解決していない。" } },
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/hiro_s4.ogg", text: { hk: "夠了，再戳下去我可要算帳了。", ja: "いい加減にしろ。これ以上は容赦しないぞ。" } }
+        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/hiro_09.ogg", text: { hk: "……並不是甚麼都要發脾氣。只是問題還沒解決而已。", ja: "……なんでも怒るわけじゃない。ただ問題は解決していない。" } }
       ],
       rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/hiro_10.ogg", text: { hk: "……中庭正在下雨。就算沾濕一點也能說得過去。", ja: "……中庭は雨が降っていた。君が多少濡れていようと、ごまかせるだろう。" } },
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/hiro_s2.ogg", text: { hk: "雨聲聽起來倒令人靜下心。不如趁現在做一件小事。", ja: "雨音は落ち着くな。今のうちに一つ片づけてしまおう。" } }
+        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/hiro_10.ogg", text: { hk: "……中庭正在下雨。就算沾濕一點也能說得過去。", ja: "……中庭は雨が降っていた。君が多少濡れていようと、ごまかせるだろう。" } }
       ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/hiro_s2.ogg", text: { hk: "氣溫降了不少，記得穿暖一點才出門。", ja: "冷え込んできたな。出かけるなら上着を忘れるな。" } },
-        { posture: "smile", category: "cold", audio: "/assets/audio/voice/hiro_s1.ogg", text: { hk: "冬夜適合安靜整理手邊的東西。我陪你看著。", ja: "冬の夜は静かに整えるのに向いている。見ていてやる。" } }
-      ],
+      cold: [],
       night: [
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/hiro_12.ogg", text: { hk: "該不會……一直都沒睡吧？", ja: "もしかして……寝てないのか？" } },
-        { posture: "guide", category: "night", audio: "/assets/audio/voice/hiro_s2.ogg", text: { hk: "夜深了。做到這裏就好，早點休息吧。", ja: "もう遅い。今日はここまでにして休むといい。" } }
+        { posture: "pensive", category: "night", audio: "/assets/audio/voice/hiro_12.ogg", text: { hk: "該不會……一直都沒睡吧？", ja: "もしかして……寝てないのか？" } }
       ],
       morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/hiro_11.ogg", text: { hk: "早晨。", ja: "おはよう。" } },
-        { posture: "guide", category: "morning", audio: "/assets/audio/voice/hiro_11.ogg", text: { hk: "早安。先定好今天最小的一步吧。", ja: "おはよう。まず今日いちばん小さな一歩から始めよう。" } }
+        { posture: "greet", category: "morning", audio: "/assets/audio/voice/hiro_11.ogg", text: { hk: "早晨。", ja: "おはよう。" } }
       ],
-      clear: [
-        { posture: "default", category: "clear", audio: "/assets/audio/voice/hiro_s1.ogg", text: { hk: "天色不錯。抽出五分鐘先處理一件小事吧。", ja: "いい天気だ。五分だけでも一つ進めておこう。" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/hiro_s1.ogg", text: { hk: "特別的日子，記得留一點空閒給自己。", ja: "特別な日だ。自分のための余白も残しておけ。" } }
-      ]
+      clear: [],
+      festival: []
     },
     doneLineIdx: 3,
     swapLineIdx: 2,
@@ -152,35 +133,22 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
     ],
     reactionLines: {
       headpat: [
-        { posture: "blush", category: "headpat", audio: "/assets/audio/voice/anan_07.ogg", text: { hk: "哼哼。", ja: "ふふん。" } },
-        { posture: "smile", category: "headpat", audio: "/assets/audio/voice/anan_02.ogg", text: { hk: "……吾輩覺得這樣也不壞。", ja: "……わがはいは、この絵、好きだ。" } }
+        { posture: "blush", category: "headpat", audio: "/assets/audio/voice/anan_07.ogg", text: { hk: "哼哼。", ja: "ふふん。" } }
       ],
       poke_surprised: [
-        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/anan_08.ogg", text: { hk: "呀唔！？", ja: "ひゃうっ！？" } },
-        { posture: "blush", category: "poke_surprised", audio: "/assets/audio/voice/anan_08.ogg", text: { hk: "別、別突然打擾吾輩……", ja: "ひゃうっ！？" } }
+        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/anan_08.ogg", text: { hk: "呀唔！？", ja: "ひゃうっ！？" } }
       ],
       poke_angry: [
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/anan_09.ogg", text: { hk: "……閉嘴！", ja: "……黙れっ！" } },
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/anan_09.ogg", text: { hk: "吾輩要睡午覺了，別吵。", ja: "……黙れっ！" } }
+        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/anan_09.ogg", text: { hk: "……閉嘴！", ja: "……黙れっ！" } }
       ],
-      rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/anan_06.ogg", text: { hk: "雨天正適合待在屋裏寫故事。", ja: "わがはいはもうへとへとだ……。眠りたい……。" } }
-      ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/anan_07.ogg", text: { hk: "天氣變涼了，捲進被子裏慢慢來吧。", ja: "ふふん。" } }
-      ],
-      night: [
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/anan_06.ogg", text: { hk: "吾輩想睡覺了……你也早點歇著吧。", ja: "わがはいはもうへとへとだ……。眠りたい……。" } }
-      ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/anan_01.ogg", text: { hk: "早啊，今天也挑一件輕鬆的事開始吧。", ja: "わがはいと、楽しいことをたくさんしよう。" } }
-      ],
+      rain: [],
+      cold: [],
+      night: [],
+      morning: [],
       clear: [
         { posture: "smile", category: "clear", audio: "/assets/audio/voice/anan_10.ogg", text: { hk: "我們不是說好了再一起看電影嗎。", ja: "また一緒に映画を見ようと、約束したじゃないか。" } }
       ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/anan_07.ogg", text: { hk: "特別的日子，吾輩便賞臉陪你多待一會。", ja: "ふふん。" } }
-      ]
+      festival: []
     },
     doneLineIdx: 1,
     swapLineIdx: 2,
@@ -211,31 +179,17 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "smile", category: "headpat", audio: "/assets/audio/voice/noah_07.ogg", text: { hk: "哇～，好漂亮！！", ja: "わあ～、きれい！！" } }
       ],
       poke_surprised: [
-        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/noah_08.ogg", text: { hk: "欸欸……！？", ja: "ええっ……！？" } },
-        { posture: "blush", category: "poke_surprised", audio: "/assets/audio/voice/noah_08.ogg", text: { hk: "筆刷差點歪掉了啦！", ja: "ええっ……！？" } }
+        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/noah_08.ogg", text: { hk: "欸欸……！？", ja: "ええっ……！？" } }
       ],
       poke_angry: [
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/noah_09.ogg", text: { hk: "不能在這裏畫畫嗎？", ja: "ここで描いちゃダメ？" } },
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/noah_09.ogg", text: { hk: "唔，諾亞想繼續塗顏色嘛。", ja: "ここで描いちゃダメ？" } }
+        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/noah_09.ogg", text: { hk: "不能在這裏畫畫嗎？", ja: "ここで描いちゃダメ？" } }
       ],
-      rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/noah_06.ogg", text: { hk: "雨滴打在窗上的顏色好特別喔。", ja: "んー……ちょっと待ってね。" } }
-      ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/noah_01.ogg", text: { hk: "手冰冰的話，先畫個小太陽暖暖手♪", ja: "ふんふふ～ん♪" } }
-      ],
-      night: [
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/noah_06.ogg", text: { hk: "夜空是深藍色的，今天先收好顏料去休息吧。", ja: "んー……ちょっと待ってね。" } }
-      ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/noah_01.ogg", text: { hk: "早安♪ 今天也要開心地塗滿一張小卡喔。", ja: "ふんふふ～ん♪" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/noah_07.ogg", text: { hk: "哇～，好漂亮的天氣！", ja: "わあ～、きれい！！" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/noah_07.ogg", text: { hk: "特別的日子，諾亞幫你畫滿亮晶晶的顏色！", ja: "わあ～、きれい！！" } }
-      ]
+      rain: [],
+      cold: [],
+      night: [],
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 2,
     swapLineIdx: 3,
@@ -255,7 +209,7 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
     lines: [
       { posture: "greet", category: "idle", audio: "/assets/audio/voice/leia_01.ogg", text: { hk: "嗯……好吧。我叫蓮見蕾雅，請多指教。", ja: "ふうん……まあ、いいか。私の名前は蓮見レイアだよ。よろしく。" } },
       { posture: "default", category: "idle", audio: "/assets/audio/voice/leia_02.ogg", text: { hk: "旁邊這個位置，我可以坐嗎？", ja: "隣、いいかい？" } },
-      { posture: "guide", category: "idle", audio: "/assets/audio/voice/leia_03.ogg", text: { hk: "總之別慌張，冷靜地一步一步整理就好。", ja: "とにかく騒がず、落ち着いて説明を待とうじゃないか。" } },
+      { posture: "guide", category: "idle", audio: "/assets/audio/voice/dialogue/leia_promise.ogg", text: { hk: "沒事的。我一定會想出辦法。", ja: "大丈夫。私が必ず、なんとかしてみせる。" } },
       { posture: "smile", category: "idle", audio: "/assets/audio/voice/leia_04.ogg", text: { hk: "太好了……謝謝你！", ja: "よかった……ありがとう！" } },
       { posture: "smile", category: "idle", audio: "/assets/audio/voice/leia_05.ogg", text: { hk: "謝謝你。", ja: "ありがとう。" } },
       { posture: "pensive", category: "idle", audio: "/assets/audio/voice/leia_06.ogg", text: { hk: "今天的時間差不多到了。大家晚安。", ja: "今日はこれで時間切れのようだ。みんなおやすみ。" } }
@@ -272,24 +226,14 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/leia_07.ogg", text: { hk: "請等一下！", ja: "待ちたまえ！" } },
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/leia_09.ogg", text: { hk: "鬧夠了沒？", ja: "もういいかい？" } }
       ],
-      rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/leia_03.ogg", text: { hk: "下雨時先靜下心來，把要做的事逐件列清楚吧。", ja: "とにかく騒がず、落ち着いて説明を待とうじゃないか。" } }
-      ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/leia_02.ogg", text: { hk: "天冷了，坐近一點歇會兒也好。", ja: "隣、いいかい？" } }
-      ],
+      rain: [],
+      cold: [],
       night: [
         { posture: "pensive", category: "night", audio: "/assets/audio/voice/leia_06.ogg", text: { hk: "今天就到此為止吧。晚安。", ja: "今日はこれで時間切れのようだ。みんなおやすみ。" } }
       ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/leia_01.ogg", text: { hk: "早安，準備好開始今天的小舞台了嗎？", ja: "ふうん……まあ、いいか。私の名前は蓮見レイアだよ。よろしく。" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/leia_10.ogg", text: { hk: "今天狀態看起來很不錯，我們繼續前進吧。", ja: "ヒロくんのそういう責任感が強いところ。私は素敵だと思うよ。" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/leia_04.ogg", text: { hk: "特別的日子，謝謝你一直這麼認真地走著。", ja: "よかった……ありがとう！" } }
-      ]
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 3,
     swapLineIdx: 2,
@@ -315,10 +259,7 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
       { posture: "default", category: "idle", audio: "/assets/audio/voice/miria_06.ogg", text: { hk: "你也睡不著嗎……？", ja: "エマちゃんも眠れないんだ……？" } }
     ],
     reactionLines: {
-      headpat: [
-        { posture: "blush", category: "headpat", audio: "/assets/audio/voice/miria_07.ogg", text: { hk: "嗚嗚……謝謝你……。", ja: "うう……ありがとう……。不甲斐なくてごめんね……。" } },
-        { posture: "smile", category: "headpat", audio: "/assets/audio/voice/miria_01.ogg", text: { hk: "不用這麼客氣啦，慢慢來就好。", ja: "気にしないでいいから。" } }
-      ],
+      headpat: [],
       poke_surprised: [
         { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/miria_08.ogg", text: { hk: "哇啊！", ja: "わぁっ！" } }
       ],
@@ -326,24 +267,12 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/miria_09.ogg", text: { hk: "哇、哇啊，請、請不要這樣……！", ja: "わ、わあっ、や、やめて……！" } },
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/miria_10.ogg", text: { hk: "叫大叔也無所謂啦……", ja: "おじさんでいいよもう……。" } }
       ],
-      rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/miria_05.ogg", text: { hk: "下雨天待在室內看看電影也不錯呢。", ja: "娯楽室の映画もいいけど、ここにもたまに来てもいいかい？" } }
-      ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/miria_01.ogg", text: { hk: "天冷別著涼喔，放鬆一下也沒關係。", ja: "気にしないでいいから。" } }
-      ],
-      night: [
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/miria_06.ogg", text: { hk: "睡不著的話，先陪你把小念頭記下來吧。", ja: "エマちゃんも眠れないんだ……？" } }
-      ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/miria_02.ogg", text: { hk: "早安，今天也一起慢慢來吧。", ja: "はい、頑張ります……。" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/miria_04.ogg", text: { hk: "好，抽一張小卡看看吧！", ja: "よし、じゃあ見ようか。おじさんが解説してあげるよ。" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/miria_03.ogg", text: { hk: "特別的日子，大叔我陪你一起開心度過。", ja: "おじさんも手伝うから、２人で頑張ろうね。" } }
-      ]
+      rain: [],
+      cold: [],
+      night: [],
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 3,
     swapLineIdx: 2,
@@ -370,8 +299,7 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
     ],
     reactionLines: {
       headpat: [
-        { posture: "blush", category: "headpat", audio: "/assets/audio/voice/margo_07.ogg", text: { hk: "真可愛呢。", ja: "可愛いわね。" } },
-        { posture: "smile", category: "headpat", audio: "/assets/audio/voice/margo_03.ogg", text: { hk: "呵呵，挺會撒嬌的呢。", ja: "ふふ。 どう？ 不思議な文字でしょう？" } }
+        { posture: "blush", category: "headpat", audio: "/assets/audio/voice/margo_07.ogg", text: { hk: "真可愛呢。", ja: "可愛いわね。" } }
       ],
       poke_surprised: [
         { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/margo_08.ogg", text: { hk: "哎呀。", ja: "――あら。" } }
@@ -380,24 +308,12 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/margo_09.ogg", text: { hk: "可以不要再那樣做了嗎？", ja: "それはやめにしない？" } },
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/margo_10.ogg", text: { hk: "真遺憾呢。", ja: "残念だわ。" } }
       ],
-      rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/margo_02.ogg", text: { hk: "雨天安靜地翻翻書，挺好的。", ja: "いいのよ。読める本も見当たらないし、暇してたところだったの。" } }
-      ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/margo_04.ogg", text: { hk: "外面有些涼，進暖和的書齋休息吧。", ja: "ええ。ぜひ私のお部屋へ招待させてちょうだい。" } }
-      ],
-      night: [
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/margo_05.ogg", text: { hk: "夜色漸深了，今晚早些安歇如何？", ja: "提案があるのだけれど、いいかしら。" } }
-      ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/margo_01.ogg", text: { hk: "早安，今天也挑一張有趣的小卡吧。", ja: "ええ。可愛いさえずりが聞こえたから、ちょっとのぞきにきたの。" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/margo_06.ogg", text: { hk: "晴朗的日子適合翻開新的一頁呢。", ja: "この本よ。" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/margo_07.ogg", text: { hk: "特別的日子，記得對自己溫柔一點。", ja: "可愛いわね。" } }
-      ]
+      rain: [],
+      cold: [],
+      night: [],
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 2,
     swapLineIdx: 4,
@@ -424,8 +340,7 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
     ],
     reactionLines: {
       headpat: [
-        { posture: "blush", category: "headpat", audio: "/assets/audio/voice/nanoka_07.ogg", text: { hk: "……沒甚麼。", ja: "……別に。" } },
-        { posture: "smile", category: "headpat", audio: "/assets/audio/voice/nanoka_04.ogg", text: { hk: "……謝謝。", ja: "……ありがとう。二階堂ヒロ、あなたは本当は良い人ね。" } }
+        { posture: "blush", category: "headpat", audio: "/assets/audio/voice/nanoka_07.ogg", text: { hk: "……沒甚麼。", ja: "……別に。" } }
       ],
       poke_surprised: [
         { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/nanoka_08.ogg", text: { hk: "啊……", ja: "あっ……。" } },
@@ -434,24 +349,12 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
       poke_angry: [
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/nanoka_09.ogg", text: { hk: "馬上還給我。", ja: "返して、今すぐ。" } }
       ],
-      rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/nanoka_06.ogg", text: { hk: "等雨勢小一點再出發也不遲。", ja: "待って。" } }
-      ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/nanoka_03.ogg", text: { hk: "冷的話，烤一點暖暖的小點心如何。", ja: "……私、お菓子を作るのが好きなの。" } }
-      ],
-      night: [
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/nanoka_06.ogg", text: { hk: "……別熬夜太晚。", ja: "待って。" } }
-      ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/nanoka_02.ogg", text: { hk: "準備好了就開始第一步吧。", ja: "ちょっといい？" } }
-      ],
-      clear: [
-        { posture: "default", category: "clear", audio: "/assets/audio/voice/nanoka_05.ogg", text: { hk: "今天天氣挺適合專心辦點小事。", ja: "私もここで食べさせてもらう。いい？" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/nanoka_03.ogg", text: { hk: "……這種日子，偶爾做些甜點慶祝也無妨。", ja: "……私、お菓子を作るのが好きなの。" } }
-      ]
+      rain: [],
+      cold: [],
+      night: [],
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 3,
     swapLineIdx: 1,
@@ -488,24 +391,12 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/alisa_09.ogg", text: { hk: "哼，誰知道呢。", ja: "ふん、どうだか。" } },
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/alisa_10.ogg", text: { hk: "嘖……", ja: "チッ……。" } }
       ],
-      rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/alisa_06.ogg", text: { hk: "下雨天別勉強出門，先把手邊那件解決吧。", ja: "……別に隠すつもりもねえ。" } }
-      ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/alisa_05.ogg", text: { hk: "這麼冷，多穿點別著涼了。", ja: "おい大丈夫か！？" } }
-      ],
-      night: [
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/alisa_01.ogg", text: { hk: "今天做到這裏差不多了，去休息吧。", ja: "よし、こんなもんか。" } }
-      ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/alisa_01.ogg", text: { hk: "醒了就挑一件能做到的先幹掉。", ja: "よし、こんなもんか。" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/alisa_04.ogg", text: { hk: "外面放晴了呢，跟彩虹一樣。", ja: "花畑の虹と一緒だろ。" } }
-      ],
-      festival: [
-        { posture: "blush", category: "festival", audio: "/assets/audio/voice/alisa_02.ogg", text: { hk: "特別的日子，謝謝你一直在這裏。", ja: "いや……ウチの方こそ、ありがとな。" } }
-      ]
+      rain: [],
+      cold: [],
+      night: [],
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 1,
     swapLineIdx: 0,
@@ -536,33 +427,22 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "smile", category: "headpat", audio: "/assets/audio/voice/sherry_04.ogg", text: { hk: "好厲害好厲害好厲害～！", ja: "すごいすごいすご～い！" } }
       ],
       poke_surprised: [
-        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/sherry_08.ogg", text: { hk: "哇呀！", ja: "わわっと！" } },
-        { posture: "blush", category: "poke_surprised", audio: "/assets/audio/voice/sherry_s3.ogg", text: { hk: "哦哦，偵探的放大鏡差點飛出去了啦！", ja: "おおっと、虫眼鏡が飛ぶところでしたよ！" } }
+        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/sherry_08.ogg", text: { hk: "哇呀！", ja: "わわっと！" } }
       ],
       poke_angry: [
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/sherry_09.ogg", text: { hk: "我才不會做這麼漏洞百出的事呢！哼哼！", ja: "そんなバレバレな事しませんよ！ぷんぷん！" } },
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/sherry_s4.ogg", text: { hk: "再戳下去，我就用放大鏡反過來調查你喔！", ja: "これ以上突ついたら、逆に取り調べちゃいますよ！" } }
+        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/sherry_09.ogg", text: { hk: "我才不會做這麼漏洞百出的事呢！哼哼！", ja: "そんなバレバレな事しませんよ！ぷんぷん！" } }
       ],
       rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/sherry_10.ogg", text: { hk: "因為那時候肯定有下雨嘛！", ja: "だって雨が降っていたのは確実なんです！" } },
-        { posture: "thinking", category: "rain", audio: "/assets/audio/voice/sherry_s2.ogg", text: { hk: "下雨天最適合躲在書齋裏破解小謎題了！", ja: "雨の日は書斎で小さな謎解き日和ですね！" } }
+        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/sherry_10.ogg", text: { hk: "因為那時候肯定有下雨嘛！", ja: "だって雨が降っていたのは確実なんです！" } }
       ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/sherry_s2.ogg", text: { hk: "哇，外面好像冷冰冰的，先把手捂暖再動手吧！", ja: "外はひんやりしていますね。手を温めてから始めましょう！" } }
-      ],
+      cold: [],
       night: [
         { posture: "pensive", category: "night", audio: "/assets/audio/voice/sherry_11.ogg", text: { hk: "晚安。", ja: "おやすみなさい。" } },
         { posture: "smile", category: "night", audio: "/assets/audio/voice/sherry_12.ogg", text: { hk: "……辛苦你了。", ja: "……お疲れ様でした。" } }
       ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/sherry_s1.ogg", text: { hk: "早上好！今天的線索也準備好了嗎？", ja: "おはようございまーす！ 今日もいい発見がありますように！" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/sherry_s1.ogg", text: { hk: "晴朗的日子最適合四處探索，要不要先抽一張？", ja: "いいお天気ですね！ とりあえず一枚引いてみます？" } }
-      ],
-      festival: [
-        { posture: "greet", category: "festival", audio: "/assets/audio/voice/sherry_s1.ogg", text: { hk: "節慶日耶！快把今天的心情記進足跡裏吧！", ja: "お祝い日ですね！ 今日のひとことも記録しておきましょう！" } }
-      ]
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 3,
     swapLineIdx: 2,
@@ -599,24 +479,12 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/hanna_09.ogg", text: { hk: "到底在搞甚麼呀──！！", ja: "もうなんなんですのー！！" } },
         { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/hanna_10.ogg", text: { hk: "喂，你到底在做甚麼呀……？", ja: "ちょっと、何をしていますのあなた……？" } }
       ],
-      rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/hanna_06.ogg", text: { hk: "下雨天不適合出門散步呢，留在這裏吧。", ja: "あら、もう帰るんですの？" } }
-      ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/hanna_05.ogg", text: { hk: "天冷的時候動一動也會暖起來喔。", ja: "冷たいのでいいですわ……いい運動になりましたわ、まったく。" } }
-      ],
-      night: [
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/hanna_06.ogg", text: { hk: "晚上了，大小姐我也要準備歇息了喔。", ja: "あら、もう帰るんですの？" } }
-      ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/hanna_01.ogg", text: { hk: "早安，今天也請好好安排日程。", ja: "あの、ひとついいかしら？" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/hanna_04.ogg", text: { hk: "天氣這麼好，偶爾優雅地進一小步吧。", ja: "ふん、趣味は悪くないんじゃないかしら？" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/hanna_04.ogg", text: { hk: "特別的日子，今天便特別讚許你一下吧！", ja: "ふん、趣味は悪くないんじゃないかしら？" } }
-      ]
+      rain: [],
+      cold: [],
+      night: [],
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 3,
     swapLineIdx: 1,
@@ -634,10 +502,10 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
     chibi: "/assets/chars/coco_chibi.webp",
     postureUrl: makePostureUrl("coco"),
     lines: [
-      { posture: "greet", category: "idle", audio: "/assets/audio/voice/coco_01.ogg", text: { hk: "哦，節奏挺不錯嘛！記得多多分享宣傳呀！", ja: "おっ、同接３！良いペースなんじゃね？ 拡散宣伝よろしくぅ！" } },
+      { posture: "greet", category: "idle", audio: "/assets/audio/voice/dialogue/coco_pace.ogg", text: { hk: "節奏挺不錯嘛！記得多多分享宣傳呀！", ja: "良いペースなんじゃね？ 拡散宣伝よろしくぅ！" } },
       { posture: "smile", category: "idle", audio: "/assets/audio/voice/coco_02.ogg", text: { hk: "不錯不錯！氣氛肯定會很熱鬧的！", ja: "いいじゃんいいじゃん！ 絶対盛り上がるから！" } },
       { posture: "thinking", category: "idle", audio: "/assets/audio/voice/coco_03.ogg", text: { hk: "我正在確認昨天的直播回放呢。", ja: "昨日の配信アーカイブの確認。" } },
-      { posture: "smile", category: "idle", audio: "/assets/audio/voice/coco_04.ogg", text: { hk: "記得再來看喔～！", ja: "また見てね～！ 拡散宣伝よろしくぅ！" } },
+      { posture: "smile", category: "idle", audio: "/assets/audio/voice/dialogue/coco_comeback.ogg", text: { hk: "記得再來看喔～！", ja: "また見てね～！" } },
       { posture: "guide", category: "idle", audio: "/assets/audio/voice/coco_05.ogg", text: { hk: "謝啦。", ja: "ありがとうエマっち。" } },
       { posture: "default", category: "idle", audio: "/assets/audio/voice/coco_06.ogg", text: { hk: "……哼，那我就沒甚麼好抱怨的啦？", ja: "……ふん。それなら文句ありませんけどー？" } }
     ],
@@ -651,27 +519,14 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/coco_10.ogg", text: { hk: "……啊！！", ja: "……あっ！！" } }
       ],
       poke_angry: [
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/coco_09.ogg", text: { hk: "愛查甚麼隨便你們啦。", ja: "勝手に調査でもなんでもやってろっつーの。" } },
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/coco_06.ogg", text: { hk: "……哼。", ja: "……ふん。それなら文句ありませんけどー？" } }
+        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/coco_09.ogg", text: { hk: "愛查甚麼隨便你們啦。", ja: "勝手に調査でもなんでもやってろっつーの。" } }
       ],
-      rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/coco_03.ogg", text: { hk: "下雨天最適合在家整理回放和清單啦。", ja: "昨日の配信アーカイブの確認。" } }
-      ],
-      cold: [
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/coco_07.ogg", text: { hk: "冷的話就先待在被窩旁邊慢慢處理一件小事。", ja: "へえっ、ふぅ～ん、ほぉ～～。" } }
-      ],
-      night: [
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/coco_04.ogg", text: { hk: "今天先下播啦，記得再來看喔～！", ja: "また見てね～！ 拡散宣伝よろしくぅ！" } }
-      ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/coco_01.ogg", text: { hk: "早啊，今日份的進度準備開跑囉！", ja: "おっ、同接３！良いペースなんじゃね？ 拡散宣伝よろしくぅ！" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/coco_02.ogg", text: { hk: "好天氣！現在抽一張肯定超順的！", ja: "いいじゃんいいじゃん！ 絶対盛り上がるから！" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/coco_02.ogg", text: { hk: "特別的日子就是要熱鬧一下啦！", ja: "いいじゃんいいじゃん！ 絶対盛り上がるから！" } }
-      ]
+      rain: [],
+      cold: [],
+      night: [],
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 1,
     swapLineIdx: 2,
@@ -702,40 +557,52 @@ export const CHARACTERS: Record<CharacterId, CharacterPack> = {
         { posture: "smile", category: "headpat", audio: "/assets/audio/voice/meruru_02.ogg", text: { hk: "請喝點熱茶吧。", ja: "みなさん、あたたかいお茶をどうぞ。" } }
       ],
       poke_surprised: [
-        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/meruru_08.ogg", text: { hk: "哇……是叫我嗎！？", ja: "わっ……私ですか！？" } },
-        { posture: "blush", category: "poke_surprised", audio: "/assets/audio/voice/meruru_s3.ogg", text: { hk: "呀……突然碰過來的話，心跳會加快的……", ja: "ひゃっ……急にされると、びっくりします……" } }
+        { posture: "surprised", category: "poke_surprised", audio: "/assets/audio/voice/meruru_08.ogg", text: { hk: "哇……是叫我嗎！？", ja: "わっ……私ですか！？" } }
       ],
       poke_angry: [
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/meruru_09.ogg", text: { hk: "不、不可以啦……！", ja: "だ、だめですぅ……！" } },
-        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/meruru_s4.ogg", text: { hk: "請、請不要再欺負我了……", ja: "そ、そんなに突つかないでください……" } }
+        { posture: "angry", category: "poke_angry", audio: "/assets/audio/voice/meruru_09.ogg", text: { hk: "不、不可以啦……！", ja: "だ、だめですぅ……！" } }
       ],
       rain: [
-        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/meruru_10.ogg", text: { hk: "別說打雷，連一片雨雲也沒有呢……", ja: "雷どころか雨雲ひとつない空でした……。" } },
-        { posture: "guide", category: "rain", audio: "/assets/audio/voice/meruru_s2.ogg", text: { hk: "下雨天空氣微涼，要小心別著涼喔。", ja: "雨の日は冷えますから、風邪をひかないでくださいね。" } }
+        { posture: "pensive", category: "rain", audio: "/assets/audio/voice/meruru_10.ogg", text: { hk: "別說打雷，連一片雨雲也沒有呢……", ja: "雷どころか雨雲ひとつない空でした……。" } }
       ],
       cold: [
-        { posture: "smile", category: "cold", audio: "/assets/audio/voice/meruru_11.ogg", text: { hk: "請喝點熱茶吧。", ja: "みなさん、あたたかいお茶をどうぞ。" } },
-        { posture: "guide", category: "cold", audio: "/assets/audio/voice/meruru_s1.ogg", text: { hk: "天氣真冷呢……要不要捧著熱杯子慢慢來？", ja: "寒いですね……温かいお茶を飲みながら少しずつ進めましょう。" } }
+        { posture: "smile", category: "cold", audio: "/assets/audio/voice/meruru_11.ogg", text: { hk: "請喝點熱茶吧。", ja: "みなさん、あたたかいお茶をどうぞ。" } }
       ],
       night: [
-        { posture: "guide", category: "night", audio: "/assets/audio/voice/meruru_12.ogg", text: { hk: "要不要幫你沖一杯幫助安眠的花草茶……？", ja: "夜によく眠れるハーブティーを淹れましょうか……？" } },
-        { posture: "pensive", category: "night", audio: "/assets/audio/voice/meruru_s2.ogg", text: { hk: "已經很晚了呢，如果累了隨時停下來休息吧。", ja: "もう夜ですね。眠かったら無理せずおやすみください。" } }
+        { posture: "guide", category: "night", audio: "/assets/audio/voice/meruru_12.ogg", text: { hk: "要不要幫你沖一杯幫助安眠的花草茶……？", ja: "夜によく眠れるハーブティーを淹れましょうか……？" } }
       ],
-      morning: [
-        { posture: "greet", category: "morning", audio: "/assets/audio/voice/meruru_s1.ogg", text: { hk: "早、早安……今天也請溫柔地對待自己喔。", ja: "お、おはようございます……今日も無理のないペースでいきましょう。" } }
-      ],
-      clear: [
-        { posture: "smile", category: "clear", audio: "/assets/audio/voice/meruru_s1.ogg", text: { hk: "陽光好柔和呢……希望你今天一切順利。", ja: "穏やかなお天気ですね……今日もいい一日になりますように。" } }
-      ],
-      festival: [
-        { posture: "smile", category: "festival", audio: "/assets/audio/voice/meruru_s1.ogg", text: { hk: "特別的日子呢……我準備了熱茶陪你。", ja: "特別な日ですね……お茶を用意してお待ちしています。" } }
-      ]
+      morning: [],
+      clear: [],
+      festival: []
     },
     doneLineIdx: 4,
     swapLineIdx: 3,
     captureLineIdx: 1
   }
 };
+
+function soloLinesFor(id: CharacterId, category: ReactionCategory): VoiceLine[] {
+  return SOLO_LINES[id].filter((line) => line.category === category);
+}
+
+function withSoloLines(base: CharacterPack): CharacterPack {
+  const reactionLines = { ...base.reactionLines };
+  for (const category of Object.keys(reactionLines) as (keyof typeof reactionLines)[]) {
+    reactionLines[category] = [...soloLinesFor(base.id, category), ...base.reactionLines[category]];
+  }
+  return { ...base, reactionLines };
+}
+
+export const CHARACTERS = Object.fromEntries(
+  Object.values(BASE_CHARACTERS).map((base) => [base.id, withSoloLines(base)])
+) as Record<CharacterId, CharacterPack>;
+
+export const EXTRA_IDLE_LINES = Object.fromEntries(
+  Object.values(BASE_CHARACTERS).map((base) => [
+    base.id,
+    [...STORY_LINES[base.id], ...soloLinesFor(base.id, "idle")]
+  ])
+) as Record<CharacterId, VoiceLine[]>;
 
 export const CHARACTER_ORDER: CharacterId[] = [
   "ema",
@@ -754,40 +621,50 @@ export const CHARACTER_ORDER: CharacterId[] = [
 ];
 
 export const ROOMS: RoomPack[] = [
-  { id: "sakura_library", bg: "/assets/bgs/sakura_library.webp", name: { hk: "櫻花書齋", ja: "桜の図書室" }, particleRgb: "246, 224, 228" },
-  { id: "warm_cabin", bg: "/assets/bgs/warm_cabin.webp", name: { hk: "暖燈木屋", ja: "灯りの木造部屋" }, particleRgb: "250, 220, 170" },
-  { id: "moonlit_attic", bg: "/assets/bgs/moonlit_attic.webp", name: { hk: "星夜閣樓", ja: "月明かりの屋根裏" }, particleRgb: "228, 236, 250" },
-  { id: "stained_cloister", bg: "/assets/bgs/stained_cloister.webp", name: { hk: "彩繪迴廊", ja: "ステンドグラス回廊" }, particleRgb: "242, 212, 222" },
-  { id: "velvet_parlour", bg: "/assets/bgs/velvet_parlour.webp", name: { hk: "紅絨壁爐廳", ja: "深紅の暖炉間" }, particleRgb: "244, 198, 190" },
-  { id: "chandelier_lounge", bg: "/assets/bgs/chandelier_lounge.webp", name: { hk: "放映娛樂室", ja: "映写の娯楽室" }, particleRgb: "248, 224, 186" },
-  { id: "portrait_stairs", bg: "/assets/bgs/portrait_stairs.webp", name: { hk: "畫廊木梯", ja: "肖像画の階段" }, particleRgb: "242, 218, 184" },
-  { id: "atelier_studio", bg: "/assets/bgs/atelier_studio.webp", name: { hk: "靜謐畫室", ja: "静かなアトリエ" }, particleRgb: "212, 228, 248" },
-  { id: "fountain_courtyard", bg: "/assets/bgs/fountain_courtyard.webp", name: { hk: "噴泉中庭", ja: "噴水の中庭" }, particleRgb: "216, 242, 226" },
-  { id: "manor_front", bg: "/assets/bgs/manor_front.webp", name: { hk: "古堡正門", ja: "洋館の正門" }, particleRgb: "224, 232, 248" },
-  { id: "emerald_pond", bg: "/assets/bgs/emerald_pond.webp", name: { hk: "林間秘湖", ja: "森のほとり" }, particleRgb: "210, 242, 232" },
-  { id: "rainbow_meadow", bg: "/assets/bgs/rainbow_meadow.webp", name: { hk: "虹彩花田", ja: "虹の花畑" }, particleRgb: "246, 232, 248" }
+  { id: "sakura_library", bg: "/assets/bgs/sakura_library.webp", name: { hk: "櫻花書齋", ja: "桜の図書室", en: "Sakura Library" }, particleRgb: "246, 224, 228" },
+  { id: "warm_cabin", bg: "/assets/bgs/warm_cabin.webp", name: { hk: "暖燈木屋", ja: "灯りの木造部屋", en: "Warm Cabin" }, particleRgb: "250, 220, 170" },
+  { id: "moonlit_attic", bg: "/assets/bgs/moonlit_attic.webp", name: { hk: "星夜閣樓", ja: "月明かりの屋根裏", en: "Moonlit Attic" }, particleRgb: "228, 236, 250" },
+  { id: "stained_cloister", bg: "/assets/bgs/stained_cloister.webp", nightBg: "/assets/bgs/stained_cloister_night.webp", name: { hk: "彩繪迴廊", ja: "ステンドグラス回廊", en: "Stained Cloister" }, particleRgb: "242, 212, 222" },
+  { id: "velvet_parlour", bg: "/assets/bgs/velvet_parlour.webp", name: { hk: "紅絨壁爐廳", ja: "深紅の暖炉間", en: "Velvet Parlour" }, particleRgb: "244, 198, 190" },
+  { id: "chandelier_lounge", bg: "/assets/bgs/chandelier_lounge.webp", name: { hk: "放映娛樂室", ja: "映写の娯楽室", en: "Screening Lounge" }, particleRgb: "248, 224, 186" },
+  { id: "portrait_stairs", bg: "/assets/bgs/portrait_stairs.webp", name: { hk: "畫廊木梯", ja: "肖像画の階段", en: "Portrait Stairs" }, particleRgb: "242, 218, 184" },
+  { id: "atelier_studio", bg: "/assets/bgs/atelier_studio.webp", nightBg: "/assets/bgs/atelier_studio_night.webp", name: { hk: "靜謐畫室", ja: "静かなアトリエ", en: "Quiet Atelier" }, particleRgb: "212, 228, 248" },
+  { id: "fountain_courtyard", bg: "/assets/bgs/fountain_courtyard.webp", nightBg: "/assets/bgs/fountain_courtyard_night.webp", name: { hk: "噴泉中庭", ja: "噴水の中庭", en: "Fountain Courtyard" }, particleRgb: "216, 242, 226" },
+  { id: "manor_front", bg: "/assets/bgs/manor_front.webp", nightBg: "/assets/bgs/manor_front_night.webp", name: { hk: "古堡正門", ja: "洋館の正門", en: "Manor Front" }, particleRgb: "224, 232, 248" },
+  { id: "emerald_pond", bg: "/assets/bgs/emerald_pond.webp", nightBg: "/assets/bgs/emerald_pond_night.webp", name: { hk: "林間秘湖", ja: "森のほとり", en: "Forest Pond" }, particleRgb: "210, 242, 232" },
+  { id: "rainbow_meadow", bg: "/assets/bgs/rainbow_meadow.webp", name: { hk: "虹彩花田", ja: "虹の花畑", en: "Rainbow Meadow" }, particleRgb: "246, 232, 248" },
+  { id: "dining_hall", bg: "/assets/bgs/dining_hall.webp", name: { hk: "燭光食堂", ja: "灯火の食堂", en: "Candlelit Dining Hall" }, particleRgb: "250, 214, 176" },
+  { id: "guest_cabins", bg: "/assets/bgs/guest_cabins.webp", nightBg: "/assets/bgs/guest_cabins_night.webp", name: { hk: "林間小屋", ja: "森のゲストハウス", en: "Forest Cabins" }, particleRgb: "222, 240, 214" },
+  { id: "witch_court", bg: "/assets/bgs/witch_court.webp", name: { hk: "彩窗審判庭", ja: "彩窓の審判庭", en: "Stained-glass Court" }, particleRgb: "238, 214, 236" }
 ];
 
+export function resolveRoomBackground(room: RoomPack, isNight: boolean): string {
+  return isNight && room.nightBg ? room.nightBg : room.bg;
+}
+
 export const BGM_TRACKS: BgmTrackPack[] = [
-  { id: "manor_box", url: "/assets/audio/bgm/manor_box.ogg", name: { hk: "古堡八音盒", ja: "洋館のオルゴール" } },
-  { id: "sunny_parlour", url: "/assets/audio/bgm/sunny_parlour.ogg", name: { hk: "午後暖弦", ja: "午後の陽だまり" } },
-  { id: "afternoon_tea", url: "/assets/audio/bgm/afternoon_tea.ogg", name: { hk: "茶會輕步", ja: "ティータイム" } },
-  { id: "quiet_piano", url: "/assets/audio/bgm/quiet_piano.ogg", name: { hk: "書齋獨奏", ja: "静かなピアノ" } },
-  { id: "starlit_guitar", url: "/assets/audio/bgm/starlit_guitar.ogg", name: { hk: "夜燈木結他", ja: "夜灯りのギター" } },
-  { id: "moonlit_harp", url: "/assets/audio/bgm/moonlit_harp.ogg", name: { hk: "星夜豎琴", ja: "星夜のハープ" } }
+  { id: "manor_box", url: "/assets/audio/bgm/manor_box.ogg", name: { hk: "古堡八音盒", ja: "洋館のオルゴール", en: "Manor Music Box" } },
+  { id: "sunny_parlour", url: "/assets/audio/bgm/sunny_parlour.ogg", name: { hk: "午後暖弦", ja: "午後の陽だまり", en: "Warm Afternoon" } },
+  { id: "afternoon_tea", url: "/assets/audio/bgm/afternoon_tea.ogg", name: { hk: "茶會輕步", ja: "ティータイム", en: "Tea Time" } },
+  { id: "quiet_piano", url: "/assets/audio/bgm/quiet_piano.ogg", name: { hk: "書齋獨奏", ja: "静かなピアノ", en: "Quiet Piano" } },
+  { id: "starlit_guitar", url: "/assets/audio/bgm/starlit_guitar.ogg", name: { hk: "夜燈木結他", ja: "夜灯りのギター", en: "Starlit Guitar" } },
+  { id: "moonlit_harp", url: "/assets/audio/bgm/moonlit_harp.ogg", name: { hk: "星夜豎琴", ja: "星夜のハープ", en: "Moonlit Harp" } }
 ];
 
 export function resolveRoomBgm(roomId: RoomId): BgmTrackId {
   switch (roomId) {
     case "sakura_library":
     case "portrait_stairs":
+    case "witch_court":
       return "manor_box";
     case "warm_cabin":
     case "velvet_parlour":
+    case "guest_cabins":
       return "sunny_parlour";
     case "chandelier_lounge":
     case "fountain_courtyard":
     case "rainbow_meadow":
+    case "dining_hall":
       return "afternoon_tea";
     case "atelier_studio":
     case "stained_cloister":

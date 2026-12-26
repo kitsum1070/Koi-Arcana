@@ -1,3 +1,4 @@
+import { DUO_SCENES } from "./duoScenes";
 import type { CharacterId, DuoConversation, DuoTurn, LocalizedText, PostureId } from "./types";
 
 export function pairKey(a: CharacterId, b: CharacterId): string {
@@ -70,7 +71,7 @@ const CHAR_CHAT_ROLES: Record<CharacterId, CharChatRoleSet> = {
   leia: {
     invite: { posture: "default", audio: "/assets/audio/voice/leia_02.ogg", text: { hk: "旁邊這個位置，我可以坐嗎？", ja: "隣、いいかい？" } },
     agree: { posture: "smile", audio: "/assets/audio/voice/leia_04.ogg", text: { hk: "太好了……謝謝你！", ja: "よかった……ありがとう！" } },
-    encourage: { posture: "guide", audio: "/assets/audio/voice/leia_03.ogg", text: { hk: "總之別慌張，冷靜地一步一步整理就好。", ja: "とにかく騒がず、落ち着いて説明を待とうじゃないか。" } },
+    encourage: { posture: "guide", audio: "/assets/audio/voice/dialogue/leia_promise.ogg", text: { hk: "沒事的。我一定會想出辦法。", ja: "大丈夫。私が必ず、なんとかしてみせる。" } },
     checkIn: { posture: "pensive", audio: "/assets/audio/voice/leia_06.ogg", text: { hk: "今天的時間差不多到了。大家晚安。", ja: "今日はこれで時間切れのようだ。みんなおやすみ。" } },
     playful: { posture: "smile", audio: "/assets/audio/voice/leia_05.ogg", text: { hk: "謝謝你。", ja: "ありがとう。" } }
   },
@@ -119,7 +120,7 @@ const CHAR_CHAT_ROLES: Record<CharacterId, CharChatRoleSet> = {
   coco: {
     invite: { posture: "smile", audio: "/assets/audio/voice/coco_02.ogg", text: { hk: "不錯不錯！氣氛肯定會很熱鬧的！", ja: "いいじゃんいいじゃん！ 絶対盛り上がるから！" } },
     agree: { posture: "default", audio: "/assets/audio/voice/coco_06.ogg", text: { hk: "……哼，那我就沒甚麼好抱怨的啦？", ja: "……ふん。それなら文句ありませんけどー？" } },
-    encourage: { posture: "smile", audio: "/assets/audio/voice/coco_04.ogg", text: { hk: "記得再來看喔～！", ja: "また見てね～！ 拡散宣伝よろしくぅ！" } },
+    encourage: { posture: "smile", audio: "/assets/audio/voice/dialogue/coco_comeback.ogg", text: { hk: "記得再來看喔～！", ja: "また見てね～！" } },
     checkIn: { posture: "thinking", audio: "/assets/audio/voice/coco_03.ogg", text: { hk: "我正在確認昨天的直播回放呢。", ja: "昨日の配信アーカイブの確認。" } },
     playful: { posture: "smile", audio: "/assets/audio/voice/coco_07.ogg", text: { hk: "欸，嗯，喔～～", ja: "へえっ、ふぅ～ん、ほぉ～～。" } }
   },
@@ -508,19 +509,29 @@ export const CANONICAL_DUO_CONVERSATIONS: DuoConversation[] = [
     id: "sherry_nanoka_check",
     pair: ["sherry", "nanoka"],
     turns: [
-      { speaker: "sherry", posture: "greet", audio: "/assets/audio/voice/duo/d_sherry_09.ogg", text: { hk: "啊，奈乃香！你也在四處逛逛嗎？", ja: "あ、ナノカさん。ナノカさんも調査中ですか？" } },
+      { speaker: "sherry", posture: "greet", audio: "/assets/audio/voice/duo/d_sherry_09.ogg", text: { hk: "啊，奈乃香！你也在調查嗎？", ja: "あ、ナノカさん。ナノカさんも調査中ですか？" } },
       { speaker: "nanoka", posture: "default", audio: "/assets/audio/voice/duo/d_nanoka_04.ogg", text: { hk: "……沒甚麼特別。", ja: "……別に。" } },
       roleTurn("sherry", "invite")
     ]
   }
 ];
 
+export const PAIR_CONVERSATIONS: DuoConversation[] = [...CANONICAL_DUO_CONVERSATIONS, ...DUO_SCENES];
+
 const BY_PAIR = new Map<string, DuoConversation[]>();
-for (const conv of CANONICAL_DUO_CONVERSATIONS) {
+for (const conv of PAIR_CONVERSATIONS) {
   const key = pairKey(conv.pair[0], conv.pair[1]);
   const arr = BY_PAIR.get(key) ?? [];
   arr.push(conv);
   BY_PAIR.set(key, arr);
+}
+
+export function getPairSceneCount(a: CharacterId, b: CharacterId): number {
+  return BY_PAIR.get(pairKey(a, b))?.length ?? 0;
+}
+
+export function pickPairSceneIndex(a: CharacterId, b: CharacterId, roll = Math.random()): number {
+  return Math.floor(Math.max(0, Math.min(0.999999, roll)) * getPairSceneCount(a, b));
 }
 
 export function getConversationsForPair(a: CharacterId, b: CharacterId): DuoConversation[] {

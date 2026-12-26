@@ -34,6 +34,11 @@ html[lang="ja"] {
   --font-hand: "Klee One", "TsukushiMincho", serif;
 }
 
+html[lang="en"] {
+  --font-mincho: "TsukushiMincho", Georgia, "Times New Roman", "Noto Serif HK", serif;
+  --font-hand: Georgia, "Times New Roman", "LXGW WenKai TC", serif;
+}
+
 [data-theme="warm_cabin"] {
   --accent: #a6672b;
   --accent-deep: #6e3f16;
@@ -503,6 +508,12 @@ button {
   letter-spacing: 0.08em;
   line-height: 1;
   color: var(--gold-filigree);
+}
+
+:lang(en) .hud-festival-name,
+:lang(en) .hud-festival-count {
+  text-orientation: mixed;
+  letter-spacing: 0.06em;
 }
 
 .festive-garland {

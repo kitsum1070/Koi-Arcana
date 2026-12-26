@@ -1,5 +1,6 @@
 import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from "react";
 import { soundEngine } from "../../audio/soundEngine";
+import { hasExampleData } from "../../data/defaults";
 import { useArcanaStore } from "../../data/store";
 import { resolveEffectiveWeather } from "../../data/weather";
 import { COPY, pickText } from "../../packs/i18n";
@@ -14,7 +15,8 @@ const DIALOGUE_OPTIONS: DialogueStyle[] = ["grimoire", "parchment", "inkstage"];
 const HARMONY_OPTIONS: ThemeHarmony[] = ["auto_room", "auto_character", "auto_weather", "festival_gold"];
 const LANG_OPTIONS: { code: LangCode; label: string }[] = [
   { code: "hk", label: "繁體中文" },
-  { code: "ja", label: "日本語" }
+  { code: "ja", label: "日本語" },
+  { code: "en", label: "English" }
 ];
 
 export function SettingsSheet() {
@@ -59,6 +61,8 @@ export function SettingsSheet() {
   const setThemeHarmony = useArcanaStore((s) => s.setThemeHarmony);
   const selectRoom = useArcanaStore((s) => s.selectRoom);
   const rollRandomRoom = useArcanaStore((s) => s.rollRandomRoom);
+  const hasDemo = useArcanaStore(hasExampleData);
+  const clearDemoData = useArcanaStore((s) => s.clearDemoData);
   const resetDemoData = useArcanaStore((s) => s.resetDemoData);
   const exportBackupJson = useArcanaStore((s) => s.exportBackupJson);
   const importBackupJson = useArcanaStore((s) => s.importBackupJson);
@@ -226,7 +230,7 @@ export function SettingsSheet() {
         <button
           type="button"
           className="sheet-close-sprite"
-          aria-label={lang === "hk" ? "關閉設定" : "閉じる"}
+          aria-label={t.closeSheetLabel(t.settingsHeading)}
           onClick={closeSheets}
         />
       </div>
@@ -707,9 +711,25 @@ export function SettingsSheet() {
 
         <div className="opt-row opt-row-flex">
           <span className="opt-label">{t.settingReset}</span>
-          <button type="button" className="arcana-btn arcana-btn-ghost arcana-btn-compact" onClick={resetDemoData}>
-            {t.resetBtn}
-          </button>
+          <div className="opt-btn-group">
+            <button
+              type="button"
+              id="clearDemoBtn"
+              className="arcana-btn arcana-btn-ghost arcana-btn-compact"
+              disabled={!hasDemo}
+              onClick={clearDemoData}
+            >
+              {t.clearDemoBtn}
+            </button>
+            <button
+              type="button"
+              id="resetDemoBtn"
+              className="arcana-btn arcana-btn-ghost arcana-btn-compact"
+              onClick={resetDemoData}
+            >
+              {t.resetBtn}
+            </button>
+          </div>
         </div>
 
         <div className="ornate-divider" aria-hidden="true" />

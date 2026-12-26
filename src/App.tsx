@@ -108,7 +108,7 @@ export function App() {
         className={`stage-loader${loadingStage ? " is-active" : ""}`}
         role={loadingStage ? "status" : undefined}
         aria-live={loadingStage ? "polite" : undefined}
-        aria-label={loadingStage ? (lang === "hk" ? "載入中" : "読み込み中") : undefined}
+        aria-label={loadingStage ? t.loadingLabel : undefined}
       />
       <div className={`toast-banner${toastVisible ? " is-visible" : ""}`} role="status" aria-live="polite">
         <span>{toastText}</span>
@@ -134,7 +134,7 @@ export function App() {
       <SeasonSheet />
       <SettingsSheet />
 
-      <nav className="bottom-dock" aria-label={lang === "hk" ? "主導覽" : "メインナビゲーション"}>
+      <nav className="bottom-dock" aria-label={t.mainNavLabel}>
         <button
           type="button"
           className="dock-btn"

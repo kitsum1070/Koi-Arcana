@@ -51,12 +51,23 @@ export default defineConfig({
         globIgnores: ["assets/chars/**", "assets/bgs/**"],
         runtimeCaching: [
           {
+            urlPattern: /\/assets\/audio\/bgm\//,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "koi-arcana-bgm-v2",
+              expiration: {
+                maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              }
+            }
+          },
+          {
             urlPattern: /\/assets\/(chars|bgs|audio|fonts)\//,
             handler: "CacheFirst",
             options: {
               cacheName: "koi-arcana-media",
               expiration: {
-                maxEntries: 520,
+                maxEntries: 1600,
                 maxAgeSeconds: 60 * 60 * 24 * 30
               }
             }

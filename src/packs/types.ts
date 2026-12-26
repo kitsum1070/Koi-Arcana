@@ -1,8 +1,9 @@
-export type LangCode = "hk" | "ja";
+export type LangCode = "hk" | "ja" | "en";
 
 export interface LocalizedText {
   hk: string;
   ja: string;
+  en?: string;
 }
 
 export type PostureId =
@@ -94,11 +95,15 @@ export type RoomId =
   | "fountain_courtyard"
   | "manor_front"
   | "emerald_pond"
-  | "rainbow_meadow";
+  | "rainbow_meadow"
+  | "dining_hall"
+  | "guest_cabins"
+  | "witch_court";
 
 export interface RoomPack {
   id: RoomId;
   bg: string;
+  nightBg?: string;
   name: LocalizedText;
   particleRgb: string;
 }

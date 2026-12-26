@@ -1,9 +1,22 @@
 import { create } from "zustand";
 import { soundEngine } from "../audio/soundEngine";
-import { CANONICAL_DUO_CONVERSATIONS, getConversationsForPair, getPreferredPartner, pairKey } from "../packs/duoDialogues";
-import { COPY } from "../packs/i18n";
-import { BGM_TRACKS, CHARACTERS, CHARACTER_ORDER, ROOMS, resolveBgmTrackId, resolveBgmUrl } from "../packs/manosaba";
-import { STORY_LINES } from "../packs/storyLines";
+import {
+  PAIR_CONVERSATIONS,
+  getConversationsForPair,
+  getPreferredPartner,
+  pairKey,
+  pickPairSceneIndex
+} from "../packs/duoDialogues";
+import { COPY, langLocale, pickText } from "../packs/i18n";
+import {
+  BGM_TRACKS,
+  CHARACTERS,
+  CHARACTER_ORDER,
+  EXTRA_IDLE_LINES,
+  ROOMS,
+  resolveBgmTrackId,
+  resolveBgmUrl
+} from "../packs/manosaba";
 import type {
   BgmSelection,
   BgmTrackId,
@@ -22,7 +35,15 @@ import type {
   WeatherMode
 } from "../packs/types";
 import { resolveAmbientLine, resolveReaction, type ReactionState, type TouchZone } from "./characterReactions";
-import { createDefaultPersistedState } from "./defaults";
+import {
+  DEMO_DATE_IDS,
+  DEMO_GOAL_IDS,
+  DEMO_MOMENT_IDS,
+  DEMO_SHELF_IDS,
+  DEMO_TASK_IDS,
+  createDefaultPersistedState,
+  hasExampleData
+} from "./defaults";
 import type {
   ActiveFocusTimer,
   DialogueLogEntry,
@@ -44,7 +65,7 @@ const STORAGE_KEY = "koi_arcana_state_v2";
 const MAX_FESTIVAL_STAMPS = 150;
 const LEGACY_STORAGE_KEY = "koi_arcana_state_v1";
 
-const VALID_LANGS: LangCode[] = ["hk", "ja"];
+const VALID_LANGS: LangCode[] = ["hk", "ja", "en"];
 const VALID_CHARS: CharacterId[] = [
   "ema",
   "hiro",
@@ -72,7 +93,10 @@ const VALID_ROOMS: RoomId[] = [
   "fountain_courtyard",
   "manor_front",
   "emerald_pond",
-  "rainbow_meadow"
+  "rainbow_meadow",
+  "dining_hall",
+  "guest_cabins",
+  "witch_court"
 ];
 const VALID_VFX: TouchVfxStyle[] = ["petals", "ink_ripple", "starlight", "arcane_seal", "none"];
 const VALID_DIALOGUES: DialogueStyle[] = ["grimoire", "parchment", "inkstage"];
@@ -265,7 +289,7 @@ function readInitialPersisted(): PersistedArcanaState {
     }
     if (migrated.randomCharacter) {
       if ((migrated.activeChars?.length ?? 1) === 2) {
-        const pickedConv = pickRandomItem(CANONICAL_DUO_CONVERSATIONS);
+        const pickedConv = pickRandomItem(PAIR_CONVERSATIONS);
         migrated.activeChars = [pickedConv.pair[0], pickedConv.pair[1]];
         migrated.charId = pickedConv.pair[0];
       } else {
@@ -334,7 +358,7 @@ function extractPersisted(s: ArcanaStore): PersistedArcanaState {
 }
 
 function formatNowTime(lang: LangCode): string {
-  return new Intl.DateTimeFormat(lang === "hk" ? "zh-HK" : "ja-JP", {
+  return new Intl.DateTimeFormat(langLocale(lang), {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false
@@ -458,6 +482,7 @@ export interface ArcanaStore extends PersistedArcanaState {
   addCustomDate: (label: string, date: string) => void;
   removeCustomDate: (id: string) => void;
   prefillCapture: (title: string, url?: string) => void;
+  clearDemoData: () => void;
   resetDemoData: () => void;
   importBackupJson: (rawJson: string) => boolean;
   exportBackupJson: () => string;
@@ -481,7 +506,7 @@ function stopDuoPlayback(): void {
 }
 
 function estimateTurnReadMs(text: string): number {
-  return Math.max(2200, Math.min(4400, 1300 + Array.from(text).length * 95));
+  return Math.max(2200, Math.min(7000, 1300 + Array.from(text).length * 95));
 }
 
 function turnToVoiceLine(turn: { posture: Exclude<PostureId, "blink">; audio: string; text: LocalizedText }): VoiceLine {
@@ -498,8 +523,9 @@ const initialActiveChars: CharacterId[] =
   initial.activeChars && initial.activeChars.length > 0 ? initial.activeChars : [initial.charId];
 const initialChar = CHARACTERS[initialActiveChars[0]] ?? CHARACTERS.hiro;
 const initialIsDuo = initialActiveChars.length === 2;
+const initialDuoScriptIdx = initialIsDuo ? pickPairSceneIndex(initialActiveChars[0], initialActiveChars[1]) : 0;
 const initialDuoTurn = initialIsDuo
-  ? getConversationsForPair(initialActiveChars[0], initialActiveChars[1])[0]?.turns[0]
+  ? getConversationsForPair(initialActiveChars[0], initialActiveChars[1])[initialDuoScriptIdx]?.turns[0]
   : null;
 const initialSpeakerId: CharacterId = initialDuoTurn ? initialDuoTurn.speaker : initialActiveChars[0];
 const initialLine: VoiceLine = initialDuoTurn
@@ -654,12 +680,17 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
 
     if (shouldAutoPlay) {
       const token = duoPlayToken;
-      const scheduleNext = (delayMs: number) => {
+      const scheduleNext = (delayMs: number, waitForVoice = false) => {
         if (token !== duoPlayToken) return;
         if (duoAutoTimer) clearTimeout(duoAutoTimer);
         duoAutoTimer = setTimeout(() => {
           duoAutoTimer = null;
           if (token !== duoPlayToken) return;
+          const remainingMs = waitForVoice ? soundEngine.voiceRemainingMs() : 0;
+          if (remainingMs > 0) {
+            scheduleNext(remainingMs + 1500);
+            return;
+          }
           const cur = get();
           if (cur.activeChars.length === 2 && cur.activeSheet === null && !cur.rescueOpen) {
             primeDuoScript(cur.activeChars, safeScriptIdx, safeTurnIdx + 1, true, true);
@@ -669,10 +700,10 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         }, delayMs);
       };
 
-      const readMs = estimateTurnReadMs(line.text[s.lang]);
+      const readMs = estimateTurnReadMs(pickText(line.text, s.lang));
       if (allowAudio && s.audioEnabled && line.audio) {
         soundEngine.playVoice(line.audio, true, s.voiceVolume, false, () => scheduleNext(650));
-        scheduleNext(Math.max(4800, readMs + 2600));
+        scheduleNext(Math.max(4800, readMs + 2600), true);
       } else {
         if (allowAudio && line.audio) {
           soundEngine.playVoice(line.audio, s.audioEnabled, s.voiceVolume, false);
@@ -703,7 +734,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     duoFrontMode: initial.duoFrontMode ?? "speaker",
     activeSpeakerId: initialSpeakerId,
     secondaryPosture: initialSecondaryPosture,
-    duoScriptIdx: 0,
+    duoScriptIdx: initialDuoScriptIdx,
     duoTurnIdx: 0,
     duoAutoPlaying: false,
     pendingDuoStart: false,
@@ -725,7 +756,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
     dialogueHistory: initialLog,
     reactionState: {
       pokeTimestamps: [],
-      lastLineText: initialLine.text[initial.lang],
+      lastLineText: pickText(initialLine.text, initial.lang),
       patCount: 0,
       idleTurn: 0
     },
@@ -849,7 +880,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         set({
           reactionState: {
             pokeTimestamps: [],
-            lastLineText: first.text[s.lang],
+            lastLineText: pickText(first.text, s.lang),
             patCount: 0,
             idleTurn: 0
           }
@@ -867,7 +898,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       set({ stageDuoMode: true });
       const partner = getPreferredPartner(s.charId);
       const nextPair: CharacterId[] = [s.charId, partner];
-      primeDuoScript(nextPair, 0, 0, s.activeSheet === null, true);
+      primeDuoScript(nextPair, pickPairSceneIndex(nextPair[0], nextPair[1]), 0, s.activeSheet === null, true);
     },
 
     setDuoFrontMode: (mode) => {
@@ -929,7 +960,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         soundEngine.playSfx("decision", s.audioEnabled, s.voiceVolume);
         const nextPair: CharacterId[] = [s.activeChars[0], charId];
         persist({ randomCharacter: false });
-        primeDuoScript(nextPair, 0, 0, s.activeSheet === null, true);
+        primeDuoScript(nextPair, pickPairSceneIndex(nextPair[0], nextPair[1]), 0, s.activeSheet === null, true);
         if (s.activeSheet !== null) {
           set({ activeSpeakerId: charId });
         }
@@ -950,7 +981,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       set({
         reactionState: {
           pokeTimestamps: [],
-          lastLineText: first.text[s.lang],
+          lastLineText: pickText(first.text, s.lang),
           patCount: 0,
           idleTurn: 0
         }
@@ -965,7 +996,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       if (s.stageDuoMode) {
         const curKey = s.activeChars.length === 2 ? pairKey(s.activeChars[0], s.activeChars[1]) : "";
         const pickedConv = pickRandomItem(
-          CANONICAL_DUO_CONVERSATIONS,
+          PAIR_CONVERSATIONS,
           curKey ? (conv) => pairKey(conv.pair[0], conv.pair[1]) === curKey : undefined
         );
         const nextPair: CharacterId[] = [pickedConv.pair[0], pickedConv.pair[1]];
@@ -983,7 +1014,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       set({
         reactionState: {
           pokeTimestamps: [],
-          lastLineText: first.text[s.lang],
+          lastLineText: pickText(first.text, s.lang),
           patCount: 0,
           idleTurn: 0
         }
@@ -1289,7 +1320,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         now.getHours(),
         s.lang,
         festive,
-        STORY_LINES[s.charId],
+        EXTRA_IDLE_LINES[s.charId],
         greetsFestival ? 0 : Math.random(),
         Math.random()
       );
@@ -1325,7 +1356,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         now.getHours(),
         s.lang,
         isTodayFestival(s.customDates, now),
-        STORY_LINES[targetId]
+        EXTRA_IDLE_LINES[targetId]
       );
       set({ reactionState: outcome.nextState });
       soundEngine.playSfx(outcome.sfx, s.audioEnabled && s.touchSfx, s.voiceVolume);
@@ -1458,7 +1489,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       const nextShelf = target.shelfId
         ? s.shelf.map((entry) => (entry.id === target.shelfId ? { ...entry, read: true } : entry))
         : s.shelf;
-      const locale = s.lang === "hk" ? "zh-HK" : "ja-JP";
+      const locale = langLocale(s.lang);
       const stamp = new Intl.DateTimeFormat(locale, {
         month: "2-digit",
         day: "2-digit",
@@ -1471,7 +1502,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         {
           id: `m_${Date.now()}`,
           title: target.title,
-          tag: linkedGoal ? linkedGoal.title : { hk: "生活小事", ja: "日々の小事" },
+          tag: linkedGoal ? linkedGoal.title : { hk: "生活小事", ja: "日々の小事", en: "Everyday" },
           time: stamp
         },
         ...s.moments
@@ -1517,7 +1548,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
           {
             id: shelfId,
             kind: "read",
-            title: { hk: clean, ja: clean },
+            title: { hk: clean, ja: clean, en: clean },
             note: `${dur}m`,
             url: cleanUrl,
             inNow: true,
@@ -1529,7 +1560,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       const nextTasks = [
         {
           id: `t_${Date.now()}`,
-          title: { hk: clean, ja: clean },
+          title: { hk: clean, ja: clean, en: clean },
           dur,
           ctx,
           kind,
@@ -1557,7 +1588,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
             ...s.goals,
             {
               id: `g_${Date.now()}`,
-              title: { hk: clean, ja: clean },
+              title: { hk: clean, ja: clean, en: clean },
               winsThisMonth: 0,
               winsMonthKey: currentMonthKey(),
               category
@@ -1577,8 +1608,8 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       const nextGoals = s.goals.map((g) => {
         if (g.id !== goalId) return g;
         const nextTitle =
-          g.title.hk === g.title.ja
-            ? { hk: clean, ja: clean }
+          g.title.hk === g.title.ja && (!g.title.en || g.title.en === g.title.hk)
+            ? { hk: clean, ja: clean, en: clean }
             : { ...g.title, [s.lang]: clean };
         return {
           ...g,
@@ -1599,8 +1630,8 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
       const nextTasks = s.tasks.map((t) => {
         if (t.id !== taskId) return t;
         const nextTitle =
-          t.title.hk === t.title.ja
-            ? { hk: clean, ja: clean }
+          t.title.hk === t.title.ja && (!t.title.en || t.title.en === t.title.hk)
+            ? { hk: clean, ja: clean, en: clean }
             : { ...t.title, [s.lang]: clean };
         return {
           ...t,
@@ -1642,7 +1673,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
             ...s.tasks,
             {
               id: `t_${Date.now()}`,
-              title: { hk: clean, ja: clean },
+              title: { hk: clean, ja: clean, en: clean },
               dur,
               ctx: "anywhere",
               kind: "oneoff",
@@ -1669,7 +1700,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
             {
               id: `s_${Date.now()}`,
               kind,
-              title: { hk: cleanTitle, ja: cleanTitle },
+              title: { hk: cleanTitle, ja: cleanTitle, en: cleanTitle },
               note: kind === "read" ? "10m" : host,
               url: cleanUrl,
               inNow: false,
@@ -1754,7 +1785,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         {
           customDates: [
             ...s.customDates,
-            { id: `d_${Date.now()}`, label: { hk: clean, ja: clean } as LocalizedText, date: norm }
+            { id: `d_${Date.now()}`, label: { hk: clean, ja: clean, en: clean } as LocalizedText, date: norm }
           ]
         },
         true
@@ -1778,6 +1809,55 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         captureDraftUrl: url,
         activeSheet: "capture",
         rescueOpen: false
+      });
+    },
+
+    clearDemoData: () => {
+      const s = get();
+      if (!hasExampleData(s)) return;
+      const prevGoals = s.goals;
+      const prevTasks = s.tasks;
+      const prevShelf = s.shelf;
+      const prevMoments = s.moments;
+      const prevDates = s.customDates;
+      const prevTimer = s.activeTimer;
+      const prevOffset = s.cardOffset;
+
+      const nextGoals = prevGoals.filter((g) => !DEMO_GOAL_IDS.has(g.id));
+      const nextTasks = prevTasks
+        .filter((t) => !DEMO_TASK_IDS.has(t.id) && !(t.shelfId != null && DEMO_SHELF_IDS.has(t.shelfId)))
+        .map((t) => (t.goalId && DEMO_GOAL_IDS.has(t.goalId) ? { ...t, goalId: null } : t));
+      const nextShelf = prevShelf.filter((entry) => !DEMO_SHELF_IDS.has(entry.id));
+      const nextMoments = prevMoments.filter((m) => !DEMO_MOMENT_IDS.has(m.id));
+      const nextDates = prevDates.filter((d) => !DEMO_DATE_IDS.has(d.id));
+      const nextTimer = prevTimer && !nextTasks.some((t) => t.id === prevTimer.taskId) ? null : prevTimer;
+
+      soundEngine.playSfx("page", s.audioEnabled, s.voiceVolume);
+      persist(
+        {
+          goals: nextGoals,
+          tasks: nextTasks,
+          shelf: nextShelf,
+          moments: nextMoments,
+          customDates: nextDates,
+          activeTimer: nextTimer,
+          cardOffset: 0
+        },
+        true
+      );
+      get().showToast(COPY[s.lang].toastDemoCleared, COPY[s.lang].undoBtn, () => {
+        persist(
+          {
+            goals: prevGoals,
+            tasks: prevTasks,
+            shelf: prevShelf,
+            moments: prevMoments,
+            customDates: prevDates,
+            activeTimer: prevTimer,
+            cardOffset: prevOffset
+          },
+          true
+        );
       });
     },
 
@@ -1823,7 +1903,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
         dialogueNonce: s.dialogueNonce + 1,
         reactionState: {
           pokeTimestamps: [],
-          lastLineText: firstLine.text[s.lang],
+          lastLineText: pickText(firstLine.text, s.lang),
           patCount: 0,
           idleTurn: 0
         },
@@ -1902,7 +1982,7 @@ export const useArcanaStore = create<ArcanaStore>((set, get) => {
           activeTimer: migrated.activeTimer ?? null,
           reactionState: {
             pokeTimestamps: [],
-            lastLineText: firstLine.text[migrated.lang],
+            lastLineText: pickText(firstLine.text, migrated.lang),
             patCount: 0,
             idleTurn: 0
           }

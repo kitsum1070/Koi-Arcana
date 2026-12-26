@@ -1,4 +1,4 @@
-import type { SeasonId, WeatherCondition, WeatherMode } from "../packs/types";
+import type { LocalizedText, SeasonId, WeatherCondition, WeatherMode } from "../packs/types";
 import type { LiveWeatherSnapshot } from "./types";
 
 export interface EffectiveWeather {
@@ -12,15 +12,15 @@ export interface EffectiveWeather {
 
 export interface PresetCity {
   id: string;
-  name: { hk: string; ja: string };
+  name: LocalizedText;
   lat: number;
   lon: number;
 }
 
 export const PRESET_CITIES: PresetCity[] = [
-  { id: "hk", name: { hk: "香港", ja: "香港" }, lat: 22.3193, lon: 114.1694 },
-  { id: "tokyo", name: { hk: "東京", ja: "東京" }, lat: 35.6762, lon: 139.6503 },
-  { id: "london", name: { hk: "倫敦", ja: "ロンドン" }, lat: 51.5072, lon: -0.1276 }
+  { id: "hk", name: { hk: "香港", ja: "香港", en: "Hong Kong" }, lat: 22.3193, lon: 114.1694 },
+  { id: "tokyo", name: { hk: "東京", ja: "東京", en: "Tokyo" }, lat: 35.6762, lon: 139.6503 },
+  { id: "london", name: { hk: "倫敦", ja: "ロンドン", en: "London" }, lat: 51.5072, lon: -0.1276 }
 ];
 
 export const WEATHER_CACHE_TTL_MS = 30 * 60 * 1000;

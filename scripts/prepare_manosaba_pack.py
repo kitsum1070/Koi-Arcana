@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
+from build_dialogue import export_dialogue
 from build_stature import export_stature
 from build_story_lines import export_story_lines
 
@@ -26,6 +28,8 @@ VOICE_DIR = MANO_ROOT / "manosaba_audio" / "voice"
 SFX_DIR = MANO_ROOT / "manosaba_audio" / "sfx"
 BGM_DIR = MANO_ROOT / "manosaba_audio" / "bgm"
 FONT_DIR = MANO_ROOT / "manosaba_ui" / "fonts"
+
+BGM_LUFS = -23.0
 
 BGM_TRACKS: dict[str, str] = {
     "manor_box": "Bgm_001_001_Loop.flac",
@@ -645,6 +649,15 @@ EXTRA_ROOMS: dict[str, str] = {
     "manor_front": "Background_019_001.png",
     "emerald_pond": "Background_017_001.png",
     "rainbow_meadow": "Background_016_001.png",
+    "dining_hall": "Background_006_001.png",
+    "guest_cabins": "Background_022_001.png",
+    "witch_court": "Background_013_001.png",
+    "stained_cloister_night": "Background_009_002.png",
+    "atelier_studio_night": "Background_029_002.png",
+    "fountain_courtyard_night": "Background_028_002.png",
+    "manor_front_night": "Background_019_002.png",
+    "emerald_pond_night": "Background_017_002.png",
+    "guest_cabins_night": "Background_022_002.png",
 }
 
 DUO_VOICES: dict[str, str] = {
@@ -900,6 +913,18 @@ def build_characters(contact_sheet_path: Path | None) -> dict[str, tuple[int, in
     return dims
 
 
+def bgm_gain_db(src: Path) -> float:
+    """Gain that brings a track to BGM_LUFS without clipping its peaks."""
+    log = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-i", str(src), "-af", "ebur128=peak=sample", "-f", "null", "-"],
+        capture_output=True, text=True, check=True,
+    ).stderr
+    summary = log[log.rfind("Summary:"):]
+    loudness = float(re.search(r"I:\s+(-?[\d.]+)", summary)[1])
+    peak = float(re.search(r"Peak:\s+(-?[\d.]+)", summary)[1])
+    return min(BGM_LUFS - loudness, -1.0 - peak)
+
+
 def export_bgm(force: bool = False) -> None:
     bgm_out = OUT_ROOT / "audio" / "bgm"
     bgm_out.mkdir(parents=True, exist_ok=True)
@@ -913,7 +938,8 @@ def export_bgm(force: bool = False) -> None:
             print(f"  WARN missing bgm: {src}")
             continue
         subprocess.run(
-            ["ffmpeg", "-y", "-v", "error", "-i", str(src), "-vn", "-c:a", "libvorbis", "-q:a", "4", str(dst)],
+            ["ffmpeg", "-y", "-v", "error", "-i", str(src), "-vn", "-af", f"volume={bgm_gain_db(src):.2f}dB",
+             "-c:a", "libvorbis", "-q:a", "4", str(dst)],
             check=True,
         )
         size_mb = dst.stat().st_size / (1024 * 1024)
@@ -941,6 +967,7 @@ def main() -> None:
         export_extra_rooms()
         export_duo_voices()
         export_story_lines()
+        export_dialogue()
         return
 
     # Copy base v1 optimised files first for rooms, fonts, avatars, chibis, base UI, and base 01..06 voices.
@@ -959,6 +986,7 @@ def main() -> None:
     export_extra_rooms()
     export_duo_voices()
     export_story_lines()
+    export_dialogue()
     export_bgm(force=args.force)
     build_pwa_icons(OUT_ROOT / "chars" / "hiro_chibi.webp", OUT_ROOT / "icons")
     print("Prepared v2 asset pack:", json.dumps(dims))

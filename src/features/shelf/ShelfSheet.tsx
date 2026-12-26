@@ -87,7 +87,7 @@ export function ShelfSheet() {
           <button
             type="button"
             className="sheet-close-sprite"
-            aria-label={lang === "hk" ? "關閉書架與捷徑" : "閉じる"}
+            aria-label={t.closeSheetLabel(t.shelfHeading)}
             onClick={closeSheets}
           />
         </div>
@@ -138,7 +138,11 @@ export function ShelfSheet() {
                   <div className="folio-body">
                     <h4 className="folio-title">
                       {pickText(item.title, lang)}
-                      {item.read && <span className="sr-only">（{t.markRead}）</span>}
+                      {item.read && (
+                        <span className="sr-only">
+                          {lang === "en" ? ` (${t.markRead})` : `（${t.markRead}）`}
+                        </span>
+                      )}
                     </h4>
                     <p className="folio-note">
                       {item.note}
@@ -184,36 +188,43 @@ export function ShelfSheet() {
           <>
             {filter === "all" && <div className="ornate-divider" aria-hidden="true" />}
             <h3 className="section-kicker">{t.shelfShortcut}</h3>
-            <div className="ribbon-list">
-              {shortcuts.map((sc) => (
-                <div key={sc.id} className="shortcut-row">
-                  {sc.url ? (
-                    <a
-                      className="shortcut-ribbon"
-                      href={sc.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+            {shortcuts.length === 0 ? (
+              <div className="empty-folio">
+                <p className="empty-title">{t.shelfEmptyTitle}</p>
+                <p className="empty-body">{t.shelfEmptyBody}</p>
+              </div>
+            ) : (
+              <div className="ribbon-list">
+                {shortcuts.map((sc) => (
+                  <div key={sc.id} className="shortcut-row">
+                    {sc.url ? (
+                      <a
+                        className="shortcut-ribbon"
+                        href={sc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span className="shortcut-ribbon-name">{pickText(sc.title, lang)}</span>
+                        <span className="shortcut-ribbon-note">{sc.note}</span>
+                      </a>
+                    ) : (
+                      <div className="shortcut-ribbon">
+                        <span className="shortcut-ribbon-name">{pickText(sc.title, lang)}</span>
+                        <span className="shortcut-ribbon-note">{sc.note}</span>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className="star-mini-del"
+                      aria-label={`${t.deleteBtn} ${pickText(sc.title, lang)}`}
+                      onClick={() => removeShelfItem(sc.id)}
                     >
-                      <span className="shortcut-ribbon-name">{pickText(sc.title, lang)}</span>
-                      <span className="shortcut-ribbon-note">{sc.note}</span>
-                    </a>
-                  ) : (
-                    <div className="shortcut-ribbon">
-                      <span className="shortcut-ribbon-name">{pickText(sc.title, lang)}</span>
-                      <span className="shortcut-ribbon-note">{sc.note}</span>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="star-mini-del"
-                    aria-label={`${t.deleteBtn} ${pickText(sc.title, lang)}`}
-                    onClick={() => removeShelfItem(sc.id)}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         )}
       </div>

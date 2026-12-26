@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { soundEngine } from "../audio/soundEngine";
 import { CANONICAL_DUO_CONVERSATIONS, getConversationsForPair } from "../packs/duoDialogues";
-import { BGM_TRACKS, CHARACTERS, CHARACTER_ORDER, ROOMS, resolveBgmTrackId, resolveBgmUrl, resolveRoomBgm } from "../packs/manosaba";
+import { COPY, pickText } from "../packs/i18n";
+import { BGM_TRACKS, CHARACTERS, CHARACTER_ORDER, ROOMS, resolveBgmTrackId, resolveBgmUrl, resolveRoomBackground, resolveRoomBgm } from "../packs/manosaba";
 import { CHARACTER_STATURE } from "../packs/stature";
 import { CHARACTER_NAME_COLORS, resolveHarmonyPalette, splitManosabaName } from "../packs/themes";
-import { createDefaultPersistedState } from "./defaults";
+import { createDefaultPersistedState, hasExampleData } from "./defaults";
+import { FESTIVAL_DEFS } from "./festivals";
 import {
   filterMatchingTasks,
   isValidHttpUrl,
@@ -187,9 +189,12 @@ describe("Manosaba v2 character and room pack integrity", () => {
         }
       }
     }
-    expect(ROOMS).toHaveLength(12);
+    expect(ROOMS).toHaveLength(15);
     for (const room of ROOMS) {
       expect(room.bg).toBe(`/assets/bgs/${room.id}.webp`);
+      expect(migratePersistedState({ roomId: room.id }).roomId).toBe(room.id);
+      expect(resolveRoomBackground(room, false)).toBe(room.bg);
+      expect(resolveRoomBackground(room, true)).toBe(room.nightBg ? `/assets/bgs/${room.id}_night.webp` : room.bg);
       expect(room.name.hk.length).toBeGreaterThan(0);
       expect(room.name.ja.length).toBeGreaterThan(0);
     }
@@ -275,13 +280,13 @@ describe("Manosaba v2 character and room pack integrity", () => {
     store.setStageCharCount(2);
     expect(useArcanaStore.getState().activeChars).toEqual(["sherry", "margo"]);
     const firstSpeaker = useArcanaStore.getState().activeSpeakerId;
-    expect(firstSpeaker).toBe("sherry");
+    expect(["sherry", "margo"]).toContain(firstSpeaker);
     store.advanceDuoDialogue();
-    expect(useArcanaStore.getState().activeSpeakerId).toBe("margo");
+    expect(useArcanaStore.getState().activeSpeakerId).toBe(firstSpeaker === "sherry" ? "margo" : "sherry");
 
     store.selectCharacter("ema");
     expect(useArcanaStore.getState().activeChars).toEqual(["sherry", "ema"]);
-    expect(useArcanaStore.getState().activeSpeakerId).toBe("sherry");
+    expect(["sherry", "ema"]).toContain(useArcanaStore.getState().activeSpeakerId);
 
     store.setStageCharCount(1);
     expect(useArcanaStore.getState().activeChars).toHaveLength(1);
@@ -312,6 +317,7 @@ describe("Manosaba v2 character and room pack integrity", () => {
 
   it("auto-plays continuous alternating duo turns and stops cleanly at end or on headpat", () => {
     vi.useFakeTimers();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
     try {
       const store = useArcanaStore.getState();
       store.resetDemoData();
@@ -353,6 +359,34 @@ describe("Manosaba v2 character and room pack integrity", () => {
 
       store.resetDemoData();
     } finally {
+      random.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets a long voiced turn finish before the next one starts", () => {
+    vi.useFakeTimers();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const playVoice = vi.spyOn(soundEngine, "playVoice").mockImplementation(() => {});
+    const remaining = vi.spyOn(soundEngine, "voiceRemainingMs").mockReturnValue(6000);
+    const store = useArcanaStore.getState();
+    try {
+      store.resetDemoData();
+      store.setAudioEnabled(true);
+      store.selectCharacter("sherry");
+      store.setStageCharCount(2);
+      expect(useArcanaStore.getState().duoAutoPlaying).toBe(true);
+
+      vi.advanceTimersByTime(12000);
+      expect(useArcanaStore.getState().duoTurnIdx).toBe(0);
+
+      vi.advanceTimersByTime(2600);
+      expect(useArcanaStore.getState().duoTurnIdx).toBe(1);
+    } finally {
+      store.resetDemoData();
+      remaining.mockRestore();
+      playVoice.mockRestore();
+      random.mockRestore();
       vi.useRealTimers();
     }
   });
@@ -707,5 +741,159 @@ describe("Manosaba v2 character and room pack integrity", () => {
         value: prevAudio
       });
     }
+  });
+
+  it("clears example data cleanly, preserves user items and preferences, and supports undo", () => {
+    const store = useArcanaStore.getState();
+    store.resetDemoData();
+    store.setLang("ja");
+    store.selectRoom("atelier_studio");
+    store.setAudioEnabled(true);
+
+    // Fresh demo state reports example data present and clears all collections plus demo timer.
+    expect(hasExampleData(useArcanaStore.getState())).toBe(true);
+    store.startFocusTimer("t1");
+    expect(useArcanaStore.getState().activeTimer?.taskId).toBe("t1");
+
+    store.clearDemoData();
+    const cleared = useArcanaStore.getState();
+    expect(cleared.goals).toHaveLength(0);
+    expect(cleared.tasks).toHaveLength(0);
+    expect(cleared.shelf).toHaveLength(0);
+    expect(cleared.moments).toHaveLength(0);
+    expect(cleared.customDates).toHaveLength(0);
+    expect(cleared.activeTimer).toBeNull();
+    expect(cleared.cardOffset).toBe(0);
+    expect(cleared.lang).toBe("ja");
+    expect(cleared.roomId).toBe("atelier_studio");
+    expect(cleared.audioEnabled).toBe(true);
+    expect(hasExampleData(cleared)).toBe(false);
+
+    // Undo restores all cleared example data and the demo timer.
+    store.runUndo();
+    const undone = useArcanaStore.getState();
+    expect(undone.goals.length).toBeGreaterThan(0);
+    expect(undone.tasks.length).toBeGreaterThan(0);
+    expect(undone.shelf.length).toBeGreaterThan(0);
+    expect(undone.moments.length).toBeGreaterThan(0);
+    expect(undone.customDates.length).toBeGreaterThan(0);
+    expect(undone.activeTimer?.taskId).toBe("t1");
+    expect(hasExampleData(undone)).toBe(true);
+
+    // Clear again and verify empty arrays survive export + migration without restoring defaults.
+    store.clearDemoData();
+    const reloaded = migratePersistedState(JSON.parse(store.exportBackupJson()));
+    expect(reloaded.goals).toHaveLength(0);
+    expect(reloaded.tasks).toHaveLength(0);
+    expect(reloaded.shelf).toHaveLength(0);
+    expect(reloaded.moments).toHaveLength(0);
+    expect(reloaded.customDates).toHaveLength(0);
+    expect(hasExampleData(reloaded)).toBe(false);
+
+    // Restore demo data via reset for mixed-data check.
+    store.resetDemoData();
+
+    // Mixed user and example data: keep user items, unlink demo goal refs, remove demo-shelf task.
+    store.sendShelfToNow("s2");
+    const userGoalId = "u_goal_1";
+    const userTaskOnDemoGoalId = "u_task_demo_goal";
+    const userTaskOnUserGoalId = "u_task_user_goal";
+    const userShelfId = "u_shelf_1";
+    const userDateId = "u_date_1";
+    useArcanaStore.setState((s) => ({
+      goals: [
+        ...s.goals,
+        { id: userGoalId, title: { hk: "自訂目標", ja: "自作目標" }, winsThisMonth: 1, category: "longterm" }
+      ],
+      tasks: [
+        ...s.tasks,
+        {
+          id: userTaskOnDemoGoalId,
+          title: { hk: "連向示範目標", ja: "サンプル目標に紐づく" },
+          dur: 10,
+          ctx: "anywhere",
+          kind: "oneoff",
+          goalId: "g_english",
+          done: false
+        },
+        {
+          id: userTaskOnUserGoalId,
+          title: { hk: "連向自訂目標", ja: "自作目標に紐づく" },
+          dur: 15,
+          ctx: "home",
+          kind: "oneoff",
+          goalId: userGoalId,
+          done: false
+        }
+      ],
+      shelf: [
+        ...s.shelf,
+        {
+          id: userShelfId,
+          kind: "shortcut",
+          title: { hk: "自訂捷徑", ja: "自作リンク" },
+          note: "example.com",
+          url: "https://example.com"
+        }
+      ],
+      customDates: [
+        ...s.customDates,
+        { id: userDateId, label: { hk: "自訂日子", ja: "大切な日" }, date: "06/15" }
+      ]
+    }));
+    store.startFocusTimer(userTaskOnUserGoalId);
+
+    store.clearDemoData();
+    const mixed = useArcanaStore.getState();
+    expect(mixed.goals.map((g) => g.id)).toEqual([userGoalId]);
+    expect(mixed.tasks.map((t) => t.id).sort()).toEqual([userTaskOnDemoGoalId, userTaskOnUserGoalId].sort());
+    expect(mixed.tasks.find((t) => t.id === userTaskOnDemoGoalId)?.goalId).toBeNull();
+    expect(mixed.tasks.find((t) => t.id === userTaskOnUserGoalId)?.goalId).toBe(userGoalId);
+    expect(mixed.shelf.map((s) => s.id)).toEqual([userShelfId]);
+    expect(mixed.moments).toHaveLength(0);
+    expect(mixed.customDates.map((d) => d.id)).toEqual([userDateId]);
+    expect(mixed.activeTimer?.taskId).toBe(userTaskOnUserGoalId);
+    expect(hasExampleData(mixed)).toBe(false);
+
+    store.resetDemoData();
+  });
+
+  it("supports English UI with clean fallbacks for untranslated character names and lines", () => {
+    expect(migratePersistedState({ lang: "en" }).lang).toBe("en");
+    expect(COPY.en.htmlLang).toBe("en");
+    expect(COPY.en.langName).toBe("English");
+    expect(COPY.en.stageHeading.length).toBeGreaterThan(0);
+    expect(COPY.en.settingsHeading.length).toBeGreaterThan(0);
+    expect(COPY.en.clearDemoBtn.length).toBeGreaterThan(0);
+
+    for (const room of ROOMS) {
+      expect(pickText(room.name, "en")).toBe(room.name.en);
+    }
+    for (const track of BGM_TRACKS) {
+      expect(pickText(track.name, "en")).toBe(track.name.en);
+    }
+    for (const def of FESTIVAL_DEFS) {
+      expect(pickText(def.name, "en")).toBe(def.name.en);
+      expect(pickText(def.note, "en")).toBe(def.note.en);
+      expect(pickText(def.greeting, "en")).toBe(def.greeting.en);
+      expect(pickText(def.step, "en")).toBe(def.step.en);
+      expect(pickText(def.seal, "en")).toBe(def.seal.hk);
+    }
+    const defaults = createDefaultPersistedState();
+    expect(pickText(defaults.goals[0].title, "en")).toBe(defaults.goals[0].title.en);
+    expect(pickText(CHARACTERS.hiro.name, "en")).toBe(CHARACTERS.hiro.name.hk);
+    expect(pickText(CHARACTERS.hiro.lines[0].text, "en")).toBe(CHARACTERS.hiro.lines[0].text.hk);
+
+    const store = useArcanaStore.getState();
+    store.resetDemoData();
+    store.setLang("en");
+    expect(useArcanaStore.getState().lang).toBe("en");
+    store.interactWithCharacter("body");
+    store.setStageCharCount(2);
+    store.advanceDuoDialogue();
+    expect(useArcanaStore.getState().activeChars).toHaveLength(2);
+
+    store.setLang("hk");
+    store.resetDemoData();
   });
 });
